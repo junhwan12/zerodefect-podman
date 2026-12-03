@@ -28,7 +28,7 @@
 저장소 루트에서 각각 실행한다.
 
 - 웹: `podman build -f Containerfile.web -t localhost/ksdd2/web:v2 .`
-- API: `podman build -f serving/api/Dockerfile -t localhost/ksdd2/api:v1 serving/api`
+- API: `podman build -f serving/api/Dockerfile -t localhost/ksdd2/api:v5 serving/api`
 - MLflow: `podman build -f infra/mlops/mlflow/Dockerfile -t localhost/ksdd2/mlflow:v1 infra/mlops/mlflow`
 
 실행 웹 설정은 web/default.conf 마운트가 이미지 내부 설정보다 우선한다.
@@ -88,37 +88,3 @@ Grafana는 웹 /grafana/에서 서비스 세션 인증 후 제공한다.
 웹 고정 IP 172.29.240.6만 프록시 사용자 헤더 전달자로 신뢰한다.
 서비스 관리자 역할과 Grafana 관리자 역할은 자동 매핑되지 않는다.
 신규 프록시 사용자의 기본 조직 역할 설정은 Viewer다.
-
-GF_SERVER_ROOT_URL은 실제 외부 HTTPS 주소에 맞춰 확인해야 한다.
-외부 플랫폼 접속은 503으로 미해결 상태다.
-브라우저의 Secure 쿠키는 HTTPS 환경에서 별도 검증해야 한다.
-
-## 확인한 결과
-
-- 웹·API·MLflow 이미지 빌드
-- 웹 정적 파일·API 프록시 응답
-- API의 DB·MLflow 연결
-- 관리자 로그인·세션 종료
-- 작업자 초대·가입·관리자 기능 접근 차단
-- Prometheus API 수집 UP
-- Grafana 데이터소스 연결·대시보드 쿼리 20개 실행
-- Grafana 인증 프록시·위조 헤더 차단
-- 탐지 모델 로딩·API 준비 응답
-- PostgreSQL 재시작 후 계정·스키마·모델 등록 정보 유지
-- MLflow 재시작 후 run·모델 등록·테스트 아티팩트 유지
-- Grafana 재시작 후 인증 접근·대시보드·데이터소스 조회
-- 테스트 Nginx 중지·45063 포트 수신 제거
-
-## 남은 작업과 알려진 한계
-
-- 외부 UI·브라우저 Secure 쿠키 검증
-- 분류 모델 최종 로딩 확인
-- 실제 이미지 추론·DB 저장·작업자별 데이터 격리 검증
-- 대시보드의 폐기된 신뢰도 0.88 조건·최종 판정 반영 수정
-- 모델 초기 다운로드 지연과 캐시 보존 개선
-- MLflow가 종료 제한 10초 후 강제 종료된 원인 확인
-- 이미지 latest 태그 고정
-- 컨테이너 재생성·VM 재부팅·백업 복구 검증
-- 초기 계정·모델·조회 역할 설정 자동화
-
-컨테이너 실행·쿼리 성공을 전체 기능 정상이나 통계 정합성 검증으로 간주하지 않는다.
