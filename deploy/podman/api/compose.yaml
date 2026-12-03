@@ -2,22 +2,16 @@ name: zerodefect-dev-api
 
 services:
   api:
-    image: localhost/ksdd2/api:v4
+    image: localhost/ksdd2/api:v5
     restart: unless-stopped
     environment:
-      MODEL_CACHE_DIR: /var/cache/zerodefect/models
       MLFLOW_TRACKING_URI: http://mlflow:5000
       MODEL_URI: "models:/Zero-Defects/1"
       CLASSIFIER_MODEL_URI: "models:/Zero-Defects-Classifier/1"
-      CHALLENGER_MODEL_URI: ""
-      CHALLENGER_CLASSIFIER_MODEL_URI: ""
       INFERENCE_DB_HOST: postgres
-      INFERENCE_DB_PORT: "5432"
       INFERENCE_DB_NAME: inference
       INFERENCE_DB_USER: mlflow
       INFERENCE_DB_PASSWORD: ${APP_DB_PASSWORD:?}
-      GPU_TRAINING_URL: ""
-      GPU_TRAINING_TOKEN: ""
     volumes:
       - model-cache:/var/cache/zerodefect/models
     networks:
