@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: zerodefect
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: zerodefect
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: service-3.example.invalid/ksdd2/web:3cff5388d592-f0f1f437396c-10-20261203T004347Z
+          env:
+            - name: WEB_DNS_RESOLVER
+              value: "192.0.2.2"
+            - name: WEB_API_UPSTREAM
+              value: api.zerodefect.svc.cluster.local:8000
+            - name: WEB_GRAFANA_UPSTREAM
+              value: grafana.zerodefect.svc.cluster.local:3000
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi

@@ -1,0 +1,27 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "zerodefect-web",
+    "namespace": "argocd"
+  },
+  "spec": {
+    "destination": {
+      "namespace": "zerodefect",
+      "server": "https://kubernetes.default.svc"
+    },
+    "project": "default",
+    "source": {
+      "path": "deploy/kind/charts/zerodefect-web",
+      "repoURL": "https://service-1.example.invalid/gitea/ksdd2-mlops.git",
+      "targetRevision": "cd/zerodefect-api"
+    },
+    "syncPolicy": {
+      "automated": {
+        "enabled": true,
+        "prune": false,
+        "selfHeal": false
+      }
+    }
+  }
+}

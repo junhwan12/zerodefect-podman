@@ -1,0 +1,36 @@
+# Static NFS CSI volume. 5Gi is declarative, NOT a filesystem quota.
+# Prerequisite: root_squash export, root:10001 ownership and mode 2770.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: zerodefect-inspection-nfs
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions: [nfsvers=4.1]
+  claimRef:
+    namespace: zerodefect
+    name: inspection-images
+  csi:
+    driver: nfs.csi.k8s.io
+    volumeHandle: "192.0.2.6#zerodefect-inspection#service"
+    volumeAttributes:
+      server: "192.0.2.6"
+      share: "/exports/share-1"
+      mountPermissions: "0"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inspection-images
+  namespace: zerodefect
+spec:
+  storageClassName: ""
+  volumeName: zerodefect-inspection-nfs
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 5Gi

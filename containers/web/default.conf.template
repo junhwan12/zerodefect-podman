@@ -1,0 +1,76 @@
+map $uri $grafana_login_user {
+    default "";
+    /grafana/login $grafana_user;
+    /grafana/login/ $grafana_user;
+}
+
+map $http_upgrade $grafana_connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index zerodefect-ui.html;
+
+    client_max_body_size 6m;
+
+    # dev 네트워크의 DNS로 API 주소를 주기적으로 조회
+    resolver ${WEB_DNS_RESOLVER} valid=10s ipv6=off;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location /api/ {
+        set $api_upstream ${WEB_API_UPSTREAM};
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://$api_upstream;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location = /_internal/grafana-auth {
+        internal;
+        set $auth_api ${WEB_API_UPSTREAM};
+        proxy_pass http://$auth_api/auth/grafana-proxy;
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+    }
+
+    location = /api/auth/grafana-proxy {
+        return 404;
+    }
+
+    location = /grafana {
+        return 302 /grafana/;
+    }
+
+    location /grafana/ {
+        auth_request /_internal/grafana-auth;
+        auth_request_set $grafana_user $upstream_http_x_defectcatch_user;
+
+        proxy_set_header X-WEBAUTH-USER $grafana_login_user;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "grafana_session=$cookie_grafana_session";
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $grafana_connection_upgrade;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        set $grafana_upstream ${WEB_GRAFANA_UPSTREAM};
+        proxy_pass http://$grafana_upstream;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
