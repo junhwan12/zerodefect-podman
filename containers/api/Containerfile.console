@@ -1,0 +1,29 @@
+ARG API_BASE
+FROM ${API_BASE}
+
+USER 0
+WORKDIR /app
+
+ARG KUBECTL_VERSION=v1.36.7
+
+COPY containers/api/install_kubectl.py /tmp/install_kubectl.py
+RUN KUBECTL_VERSION=${KUBECTL_VERSION} python /tmp/install_kubectl.py \
+    && rm /tmp/install_kubectl.py
+
+RUN groupadd --gid 10001 zerodefect \
+    && useradd --uid 10001 --gid 10001 \
+       --create-home --home-dir /home/zerodefect zerodefect
+
+COPY serving/api/ /app/
+
+ENV HOME=/home/zerodefect \
+    USER=zerodefect \
+    LOGNAME=zerodefect \
+    XDG_CACHE_HOME=/tmp/zerodefect-cache \
+    TORCH_HOME=/tmp/zerodefect-torch \
+    TORCHINDUCTOR_CACHE_DIR=/tmp/zerodefect-inductor
+
+USER 10001:10001
+
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

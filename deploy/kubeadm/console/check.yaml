@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: workspace-console-client
+  namespace: zerodefect
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: local
+        cluster:
+          server: https://kubernetes.default.svc
+          certificate-authority: /var/run/console/ca.crt
+    users:
+      - name: console
+        user:
+          tokenFile: /var/run/console/token
+    contexts:
+      - name: console
+        context:
+          cluster: local
+          user: console
+          namespace: zerodefect
+    current-context: console
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: workspace-console-check
+  namespace: zerodefect
+spec:
+  restartPolicy: Never
+  serviceAccountName: workspace-console
+  automountServiceAccountToken: false
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+  containers:
+    - name: check
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+          ephemeral-storage: 64Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+          ephemeral-storage: 128Mi
+      image: registry.example.invalid/ksdd2/api:console-step2
+      command: ["python", "-u", "-c"]
+      args:
+        - |
+          import subprocess
+          from workspace_console import collect_status
+
+          result = collect_status("zerodefect")
+          for resource, items in result.items():
+              print("PASS: 조회", resource, len(items))
+
+          for namespace, resource in [
+              ("zerodefect", "secrets"),
+              ("kube-system", "pods"),
+          ]:
+              proc = subprocess.run(
+                  ["kubectl", "--kubeconfig", "/etc/console/kubeconfig",
+                   "--context", "console", "--namespace", namespace,
+                   "--request-timeout=5s", "get", resource, "-o", "json"],
+                  capture_output=True, text=True, timeout=8,
+              )
+              assert proc.returncode != 0 and "Forbidden" in proc.stderr, (
+                  "예상한 권한 거부가 아닙니다."
+              )
+              print("PASS: 접근 거부", namespace, resource)
+
+          print("실제 Kubernetes 연결 검증 완료")
+      env:
+        - name: ZD_CONSOLE_KUBECONFIG
+          value: /etc/console/kubeconfig
+        - name: ZD_CONSOLE_CONTEXT
+          value: console
+      volumeMounts:
+        - name: config
+          mountPath: /etc/console
+          readOnly: true
+        - name: identity
+          mountPath: /var/run/console
+          readOnly: true
+  volumes:
+    - name: config
+      configMap:
+        name: workspace-console-client
+    - name: identity
+      projected:
+        defaultMode: 0444
+        sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 3600
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+                - key: ca.crt
+                  path: ca.crt
