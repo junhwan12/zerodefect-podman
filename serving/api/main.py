@@ -222,6 +222,10 @@ from admin_management import install_admin_routes
 
 install_admin_routes(app, db, get_current_user)
 
+from admin_management import require_platform
+from workspace_console import install_workspace_routes
+install_workspace_routes(app, db, get_current_user, require_platform)
+
 
 class TrainingJobPayload(BaseModel):
     model: Literal["anomaly", "classifier", "both"]
