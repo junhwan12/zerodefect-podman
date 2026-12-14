@@ -1,0 +1,88 @@
+name: ksdd2-mlops
+
+services:
+  api:
+    image: ${NCR_REGISTRY}/${REGISTRY_PATH}/api:${API_TAG:?API_TAG is not set in .env}
+    restart: unless-stopped
+
+    environment:
+      GPU_TRAINING_URL: "${GPU_TRAINING_URL:-}"
+      GPU_TRAINING_TOKEN: "${GPU_TRAINING_TOKEN:-}"
+      MLFLOW_TRACKING_URI: "${MLFLOW_TRACKING_URI:?MLFLOW_TRACKING_URI is not set in .env}"
+      MODEL_URI: "models:/Zero-Defects/2"
+      CLASSIFIER_MODEL_URI: "models:/Zero-Defects-Classifier/1"
+      CHALLENGER_MODEL_URI: ""
+      CHALLENGER_CLASSIFIER_MODEL_URI: ""
+      INFERENCE_DB_HOST: ${INFERENCE_DB_HOST:-}
+      INFERENCE_DB_PORT: ${INFERENCE_DB_PORT:-}
+      INFERENCE_DB_NAME: ${INFERENCE_DB_NAME:-}
+      INFERENCE_DB_USER: ${INFERENCE_DB_USER:-}
+      INFERENCE_DB_PASSWORD: ${INFERENCE_DB_PASSWORD:-}
+    networks:
+      - default
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+      - "443:443"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro
+      - ./web:/usr/share/nginx/html:ro
+      - ./tls:/etc/nginx/tls:ro
+    depends_on:
+      - api
+    networks:
+      default: {}
+      grafana_auth:
+        ipv4_address: 192.0.2.12
+
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    command:
+      - --config.file=/etc/prometheus/conf/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus/conf:ro
+      - prometheus-data:/prometheus
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_SERVER_ROOT_URL: "https://133.186.218.8/grafana/"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: "X-WEBAUTH-USER"
+      GF_AUTH_PROXY_HEADER_PROPERTY: "username"
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN: "false"
+      GF_AUTH_PROXY_WHITELIST: "192.0.2.12"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: "Viewer"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      default: {}
+      grafana_auth:
+        ipv4_address: 192.0.2.13
+        aliases:
+          - grafana-auth-backend
+
+networks:
+  grafana_auth:
+    internal: true
+    ipam:
+      config:
+        - subnet: 192.0.2.14/29
+
+volumes:
+  prometheus-data:
+  grafana-data:
+

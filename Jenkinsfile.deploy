@@ -1,0 +1,158 @@
+pipeline {
+    agent { label 'buildah' }
+
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timeout(time: 10, unit: 'MINUTES')
+    }
+
+    parameters {
+        string(
+            name: 'API_IMAGE',
+            defaultValue: '',
+            description: '빈 값이면 접속만 확인합니다. 배포 후보는 Zot의 API 이미지 digest를 입력하세요.'
+        )
+        booleanParam(
+            name: 'DEPLOY',
+            defaultValue: false,
+            description: '체크하면 이미지 변경을 실제로 적용합니다.'
+        )
+    }
+
+    stages {
+        stage('API 배포 검증') {
+            steps {
+                script {
+                    def apiImage = (params.API_IMAGE ?: '').trim()
+                    def deployRequested = params.DEPLOY == true
+
+                    echo "CD 입력 확인: API_IMAGE 입력 여부=${!apiImage.isEmpty()}, DEPLOY=${deployRequested}"
+
+                    withEnv([
+                        "CD_API_IMAGE=${apiImage}",
+                        "CD_DEPLOY=${deployRequested}"
+                    ]) {
+                        sshagent(credentials: ['kind-cd-ssh']) {
+                            withCredentials([
+                                file(credentialsId: 'kubeconfig-zerodefect', variable: 'KNOWN_HOSTS'),
+                                string(credentialsId: 'kubeconfig-zerodefect-text', variable: 'KUBECONFIG_TEXT')
+                            ]) {
+                                sh '''
+                                    set +x
+                                    set -eu
+                                    CD_API_IMAGE="${CD_API_IMAGE-}"
+                                    : "${CD_DEPLOY:?CD_DEPLOY 전달 누락}"
+                                    case "$CD_DEPLOY" in
+                                        true|false) ;;
+                                        *) echo 'CD_DEPLOY 값 오류' >&2; exit 1 ;;
+                                    esac
+                                    umask 077
+
+                                    command -v kubectl
+
+                                    tunnel_dir=$(mktemp -d)
+                                    socket="$tunnel_dir/ssh"
+                                    export KUBECONFIG="$tunnel_dir/kubeconfig"
+
+                                    cleanup() {
+                                        ssh -S "$socket" -O exit jenkins-cd@192.0.2.1 \
+                                            >/dev/null 2>&1 || true
+                                        rm -f -- "$KUBECONFIG" "$socket"
+                                        rmdir "$tunnel_dir"
+                                    }
+                                    trap cleanup EXIT
+
+                                    printf '%s' "$KUBECONFIG_TEXT" | base64 -d > "$KUBECONFIG"
+                                    unset KUBECONFIG_TEXT
+
+                            # Diagnose Jenkins credential without printing its token
+                            kubectl config view --raw --minify --context=kind-zerodefect -o json |
+                            python3 -c '
+import base64
+import datetime
+import json
+import sys
+import time
+
+config = json.load(sys.stdin)
+user = config["users"][0]["user"]
+print("auth fields:", sorted(user.keys()))
+token = user.get("token", "")
+if token:
+    try:
+        part = token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        print("token subject:", claims.get("sub"))
+        exp = claims.get("exp")
+        if isinstance(exp, (int, float)):
+            print("expires UTC:", datetime.datetime.fromtimestamp(
+                exp, datetime.timezone.utc).isoformat())
+            print("expired:", time.time() >= exp)
+        else:
+            print("expiry claim: absent")
+    except Exception:
+        print("token claims: unavailable")
+else:
+    print("inline token: absent")
+'
+
+
+                                    ssh -M -S "$socket" -fNT \
+                                        -o BatchMode=yes \
+                                        -o ConnectTimeout=5 \
+                                        -o ExitOnForwardFailure=yes \
+                                        -o StrictHostKeyChecking=yes \
+                                        -o UserKnownHostsFile="$KNOWN_HOSTS" \
+                                        -L 127.0.0.1:37551:127.0.0.1:37551 \
+                                        jenkins-cd@192.0.2.1
+
+                                    kube() {
+                                        kubectl --context=kind-zerodefect --namespace=zerodefect "$@"
+                                    }
+
+                                    kube --request-timeout=10s get deployment api
+                                    kube --request-timeout=10s auth can-i patch deployment/api
+                                    echo 'API 조회 및 패치 권한 확인 완료'
+
+                                    if [ -z "$CD_API_IMAGE" ] && [ "$CD_DEPLOY" = false ]; then
+                                        echo '접속 확인만 실행했습니다.'
+                                        exit 0
+                                    fi
+
+                                    if ! printf '%s\\n' "$CD_API_IMAGE" |
+                                        grep -Eq '^zerodefect-zot[.]lab[.]terminal-lab[.]kr/ksdd2/api@sha256:[0-9a-f]{64}$'; then
+                                        echo 'published-images.txt의 api 행에서 digest 참조를 입력하세요.' >&2
+                                        exit 1
+                                    fi
+
+                                    echo "API 이미지 서버 dry-run 시작: $CD_API_IMAGE"
+                                    kube --request-timeout=10s set image deployment/api \
+                                        "api=$CD_API_IMAGE" --dry-run=server
+                                    echo 'API 이미지 서버 dry-run 완료'
+
+                                    if [ "$CD_DEPLOY" = true ]; then
+                                        ready_path='/api/v1/namespaces/zerodefect/services/web/proxy/api/ready'
+
+                                        kube --request-timeout=10s get --raw "$ready_path" >/dev/null
+
+                                        previous_image=$(kube --request-timeout=10s get deployment api \
+                                            -o 'jsonpath={.spec.template.spec.containers[?(@.name=="api")].image}')
+                                        printf '이전 이미지: %s\\n' "$previous_image"
+
+                                        kube --request-timeout=10s set image deployment/api "api=$CD_API_IMAGE"
+                                        kube rollout status deployment/api --timeout=180s
+
+                                        kube --request-timeout=10s get --raw "$ready_path"
+                                        echo
+                                        echo 'API 롤아웃 및 Web 경유 /api/ready 확인 완료'
+                                    fi
+                                '''
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

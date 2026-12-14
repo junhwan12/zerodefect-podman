@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>ZeroDefect | 품질 검사</title>
+<link rel="stylesheet" href="./assets/zerodefect-ui/console.css">
+</head>
+<body>
+<header>
+<div class="header-title">
+  <strong>ZERO<span>DEFECT</span></strong>
+  <button type="button" id="console-home" class="console-label"
+        aria-label="불량제로 첫 화면으로 이동">CONSOLE</button>
+</div>
+<div class="header-actions">
+  <div class="text-size-controls" role="group" aria-labelledby="text-size-label">
+    <span id="text-size-label">글자 크기</span>
+    <button id="text-size-decrease" type="button" aria-label="글자 크기 줄이기">−</button>
+    <button id="text-size-reset" type="button" aria-label="기본 크기로 재설정, 현재 100%">100%</button>
+    <button id="text-size-increase" type="button" aria-label="글자 크기 키우기">+</button>
+    <span class="text-size-status" id="text-size-status" role="status"></span>
+  </div>
+  <div class="header-account">
+    <span id="account-name" hidden></span>
+    <button hidden="" id="logout-button" type="button">로그아웃</button>
+  </div>
+</div>
+</header><p id="logout-status" role="status"></p>
+<form hidden="" id="register-form">
+<h2>작업자 계정 만들기</h2>
+<label for="register-password">새 비밀번호</label>
+<input autocomplete="new-password" id="register-password" maxlength="128" minlength="15" name="password" required="" type="password"/>
+<button type="submit">가입하기</button>
+<p id="register-status" role="status"></p>
+<a href="/">로그인 화면으로 돌아가기</a></form>
+<form hidden="" id="login-form">
+<h2>로그인</h2>
+<label for="login-email">이메일</label>
+<input autocomplete="username" id="login-email" name="email" required="" type="email"/>
+<label for="login-password">비밀번호</label>
+<input autocomplete="current-password" id="login-password" name="password" required="" type="password"/>
+<button type="submit">로그인</button>
+<p id="login-status" role="status"></p>
+</form>
+<main id="inspection-screen" style="display: none"><nav aria-label="서비스 메뉴" class="tabs"><button aria-pressed="true" data-tab="inspect" type="button">이미지 검사</button><button aria-pressed="false" data-tab="history" type="button">검사 이력</button><button aria-pressed="false" data-tab="monitor" hidden="" type="button">모니터링</button>
+<button aria-pressed="false" data-tab="training" hidden type="button">재학습</button>
+<button aria-pressed="false" data-tab="invite" hidden="" type="button">작업자 초대</button></nav>
+<div class="layout" id="panel-inspect">
+<!-- 검사 이미지 -->
+<section class="card side">
+<div class="inspection-heading"><h2>검사 이미지</h2><div class="selection-tools"><label><input checked id="follow-progress" type="checkbox"/> 검사 진행 따라가기</label></div></div>
+<details class="model-dropdown" id="detector-dropdown">
+<summary><span>이상치 탐지 모델</span><strong id="detector-label">버전 선택</strong></summary>
+<div class="model-options" id="detector-options" role="group" aria-label="이상치 탐지 모델 버전"></div>
+</details>
+<details class="model-dropdown" id="classifier-dropdown">
+<summary><span>결함 분류 모델</span><strong id="classifier-label">버전 선택</strong></summary>
+<div class="model-options" id="classifier-options" role="group" aria-label="결함 분류 모델 버전"></div>
+</details>
+<p class="hint" id="model-info" role="status" hidden></p>
+<p>PNG 또는 JPEG · 가로 184px × 세로 597px · 장당 5MB 이하</p>
+<div class="row" id="drop-zone">
+<button class="secondary" id="pick-files" type="button"><span aria-hidden="true">＋</span> 이미지 추가</button>
+<p class="hint">이미지는 버튼으로 선택하거나 끌어놓으세요. 폴더는 끌어놓아 추가하세요.</p>
+<div id="added-image-count" role="status" hidden></div></div>
+<input accept="image/png,image/jpeg" hidden id="files" multiple type="file"/>
+<details hidden="" id="skipped">
+<summary id="skipped-summary"></summary>
+<ul id="skipped-list"></ul>
+</details>
+<div id="inspection-control" role="group" aria-label="검사 제어">
+  <div id="inspection-service-state">
+    <span id="inspection-service-spinner" aria-hidden="true" hidden></span>
+    <span id="inspection-service-label" role="status">검사 서버 상태 확인 전</span>
+    <button class="secondary" id="inspection-service-recheck" type="button" hidden>상태 다시 확인</button>
+  </div>
+  <button disabled="" id="inspect-button" type="button">검사 시작</button>
+  <button class="secondary" id="reinspect-button" type="button" hidden>재검사</button>
+  <button class="secondary" hidden id="inspection-action" type="button">검사 중단</button>
+  <p aria-live="polite" class="status" id="status" role="status" hidden></p>
+</div>
+<button class="secondary" id="clear-button" type="button" disabled>이미지 삭제</button>
+<button class="secondary" id="swap-inspection-panels" type="button" aria-pressed="false"><span aria-hidden="true">⇄</span> <span id="swap-inspection-label">목록을 가운데로</span></button>
+<div id="inspection-left">
+<section class="inspection-list-panel" aria-label="검사 이미지 목록">
+<input type="hidden" id="type-filter" value="all"/><h3 class="list-title">검사 이미지 목록</h3><div aria-label="결과 분류" class="categories" id="category-tabs"></div><select id="category-select" aria-label="검사 결과 유형"></select><p class="hint" id="list-empty">선택한 이미지가 없습니다.</p><div class="list" id="list"></div></section></div></section>
+<div id="inspection-center"><section class="card image-panel"><h2>이미지 상세</h2><div id="counts" class="inspection-stats" aria-label="검사 현황"></div><p class="hint" id="viewer-empty">
+            표시할 이미지 없음
+          </p><div class="viewer" hidden="" id="viewer">
+<div class="review-image">
+  <canvas aria-label="바운딩 박스가 표시된 이미지" id="canvas-boxed"></canvas>
+  <svg id="review-overlay" viewBox="0 0 184 597" preserveAspectRatio="none" aria-label="결함 위치 표시" hidden></svg>
+</div>
+</div><div class="image-caption"><p id="selected-name">선택된 이미지 없음</p></div></section></div><aside aria-label="검사 판정 상세" class="card result-panel"><div class="panel">
+<h3>판정 상세</h3>
+<p id="verdict-message" role="status"></p>
+<dl id="info"></dl>
+<div id="final-review" hidden>
+  <p id="review-reason"></p>
+  <div class="row">
+    <button class="secondary" id="review-normal" type="button">최종 정상</button>
+    <button class="secondary" id="review-defect" type="button">최종 불량</button>
+    <button class="secondary" id="review-reinspect" type="button">재검사</button>
+    <button class="secondary" id="review-replace" type="button">교체 파일 선택</button>
+    <button class="secondary" id="review-cancel" type="button">검사 취소</button>
+    <input id="review-file" type="file" accept="image/png,image/jpeg" hidden>
+  </div>
+  <div id="review-annotation" hidden>
+    <label for="review-defect-type">확정 결함 유형</label>
+    <select id="review-defect-type"><option value="">유형 선택</option></select>
+    <p id="review-box-help" class="hint"></p>
+    <ol id="review-box-list"></ol>
+    <button id="review-save-defect" type="button" disabled>최종 불량 저장</button>
+  </div>
+  <p id="review-status" role="status"></p>
+</div>
+<details id="verdict-details" hidden><summary>판정 근거</summary><div id="verdict-extra"></div></details>
+<button class="secondary" disabled id="download-image" type="button">이미지 JSON 저장</button>
+<details open id="json-panel"><summary>응답 JSON</summary><pre id="json"></pre></details>
+</div></aside></div>
+<!-- Grafana 모니터링 -->
+<section aria-labelledby="history-title" class="card history" hidden="" id="panel-history">
+<h2 id="history-title">검사 이력</h2>
+<form id="history-search" class="row">
+  <details id="history-period">
+    <summary>기간 설정 (KST)</summary>
+    <div id="history-period-fields">
+      <fieldset class="history-datetime">
+        <legend>시작 일시 (KST)</legend>
+        <div class="history-datetime-controls">
+          <input type="date" name="date_from" aria-label="시작일">
+          <select name="hour_from" aria-label="시작 시 (24시간제)" data-hour><option value="">시</option></select>
+          <select name="minute_from" aria-label="시작 분" data-minute><option value="">분</option></select>
+        </div>
+      </fieldset>
+      <fieldset class="history-datetime">
+        <legend>종료 일시 (KST)</legend>
+        <div class="history-datetime-controls">
+          <input type="date" name="date_to" aria-label="종료일">
+          <select name="hour_to" aria-label="종료 시 (24시간제)" data-hour><option value="">시</option></select>
+          <select name="minute_to" aria-label="종료 분" data-minute><option value="">분</option></select>
+        </div>
+      </fieldset>
+    </div>
+  </details>
+  <label class="history-filename-filter">파일명 <input name="filename" type="search" maxlength="255"></label>
+  <label>판정 <select name="prediction"><option value="">전체</option><option value="normal">정상</option><option value="defect">불량</option></select></label>
+  <label>최종 판정
+    <select name="reviewed">
+      <option value="">전체</option>
+      <option value="normal">최종 정상</option>
+      <option value="defect">최종 불량</option>
+      <option value="unreviewed">작업자 판정 없음</option>
+    </select>
+  </label>
+  <label id="history-worker-field" hidden>
+    작업자
+    <select name="worker_id" id="history-worker-select" disabled>
+      <option value="">전체 작업자</option>
+    </select>
+  </label>
+  <div id="history-scores">
+    <fieldset class="history-score-range">
+      <legend>이상 점수</legend>
+      <div class="history-score-track">
+        <input type="range" name="anomaly_min" min="0" max="5" step="0.0001" value="0" aria-label="이상 점수 최솟값">
+        <input type="range" name="anomaly_max" min="0" max="5" step="0.0001" value="5" aria-label="이상 점수 최댓값">
+      </div>
+      <output class="history-score-values">0.0000 ~ 5.0000</output>
+    </fieldset>
+    <fieldset class="history-score-range">
+      <legend>분류 점수</legend>
+      <div class="history-score-track">
+        <input type="range" name="confidence_min" min="0" max="1" step="0.0001" value="0" aria-label="분류 점수 최솟값">
+        <input type="range" name="confidence_max" min="0" max="1" step="0.0001" value="1" aria-label="분류 점수 최댓값">
+      </div>
+      <output class="history-score-values">0.0000 ~ 1.0000</output>
+    </fieldset>
+  </div>
+  <button id="load-history" type="submit">검사 이력 불러오기</button>
+</form>
+<p id="history-status" role="status"></p>
+<div id="history-layout">
+<div id="history-list">
+<nav id="history-pagination" aria-label="검사 이력 페이지" hidden></nav>
+<div id="history-table-scroll">
+<table hidden="" id="history-table">
+<thead>
+<tr>
+<th scope="col">파일명</th>
+<th scope="col">작업자</th>
+<th scope="col">이상치 탐지 버전</th>
+<th scope="col">분류 버전</th>
+<th scope="col">판정</th>
+<th scope="col">결함 종류</th>
+<th scope="col">검사 시각</th>
+</tr>
+</thead>
+<tbody id="history-rows"></tbody>
+</table>
+</div>
+</div>
+<section id="history-detail" aria-labelledby="history-detail-title" tabindex="-1">
+  <h3 id="history-detail-title">검사 상세</h3>
+  <p id="history-detail-selection" role="status">검사 기록의 행을 선택하세요.</p>
+  <div id="history-detail-data" hidden></div>
+</section>
+</div>
+</section><section class="card monitor" hidden="" id="panel-monitor">
+<h2>모니터링</h2>
+<div class="tabs" id="monitoring-views" role="group" aria-label="모니터링 보기" hidden>
+  <button type="button" data-monitor-view="worker" aria-controls="worker-monitor-dashboard" aria-pressed="true">작업자</button>
+  <button type="button" data-monitor-view="admin" aria-controls="admin-monitor-dashboard" aria-pressed="false">관리자</button>
+</div>
+<div class="worker-monitor-grid" id="worker-monitor-dashboard" hidden>
+  <iframe class="worker-monitor-flow" title="검사처리 흐름" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now-15m&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-1"></iframe>
+  <iframe title="오늘 검사" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now/d&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-2"></iframe>
+  <iframe title="오늘 불량" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now/d&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-3"></iframe>
+  <iframe title="불량률 (오늘 / 지난 7일)" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now-7d&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-4"></iframe>
+  <iframe title="확인 필요 (오늘)" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now/d&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-5"></iframe>
+  <iframe class="worker-monitor-chart" title="시간대별 검사·불량 (최근 24시간)" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now-24h&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-6"></iframe>
+  <iframe class="worker-monitor-table" title="확인이 필요한 판정 (오늘)" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now/d&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-7"></iframe>
+  <iframe class="worker-monitor-table" title="최근 불량 판정 30건" loading="lazy"
+    data-src="/grafana/d-solo/worker-dashboard/ec9e91-ec9785-ec9e90-eb8c80-ec8b9c-ebb3b4-eb939c?from=now-7d&amp;to=now&amp;timezone=browser&amp;var-low_conf=0.88&amp;refresh=10s&amp;orgId=1&amp;panelId=panel-8"></iframe>
+</div>
+<div id="admin-monitor-dashboard" hidden>
+  <iframe class="monitor-dashboard" id="monitor-dashboard"
+    data-src="/grafana/d/admin-dashboard?refresh=1m" title="Grafana 관리자 대시보드"></iframe>
+</div>
+<p class="hint">대시보드가 보이지 않으면 조회 권한이 있는 계정으로 <a href="/grafana/" target="_blank" rel="noopener">Grafana</a>에 로그인한 뒤 이 페이지를 새로고침하세요.</p>
+</section>
+<section id="panel-training" hidden aria-labelledby="training-title">
+  <h2 id="training-title">재학습</h2>
+  <form id="training-form" class="card">
+    <h3>학습 설정</h3>
+    <div class="training-settings-grid">
+    <div>
+    <div class="training-form-row">
+      <div><label for="training-model">모델</label>
+      <select id="training-model">
+        <option value="anomaly">이상치 탐지</option>
+        <option value="classifier">결함 분류</option>
+        <option value="both">두 모델 순차 실행</option>
+      </select></div>
+      <div id="training-fold-field" hidden>
+        <label for="training-fold">Fold</label>
+        <input id="training-fold" type="number" min="0" max="9" step="1" value="0" disabled>
+      </div>
+      <label><input id="training-register" type="checkbox"> MLflow 모델 버전 등록</label>
+      <div class="training-controls">
+        <button id="training-start" type="submit" disabled>학습 시작</button>
+        <button id="training-stop" class="secondary" type="button" disabled>중단</button>
+      </div>
+    </div>
+    <p id="training-feedback" class="status" role="status"></p>
+    <p id="training-current" role="status">학습 상태를 불러오는 중입니다.</p>
+    </div>
+    <section class="training-progress" aria-labelledby="training-progress-title">
+      <div class="training-progress-line">
+        <strong id="training-progress-title">현재 학습 진행</strong>
+        <output id="training-progress-percent"></output>
+      </div>
+      <progress id="training-progress-bar" max="100" aria-labelledby="training-progress-title"
+        aria-describedby="training-progress-phase"></progress>
+      <p id="training-progress-phase">학습 상태를 확인하는 중입니다.</p>
+    </section>
+    </div>
+  </form>
+  <div class="training-grid training-secondary">
+    <section class="card" aria-labelledby="training-history-title">
+      <h3 id="training-history-title">학습 이력</h3>
+      <p id="training-empty" class="status">학습 이력을 불러오는 중입니다.</p>
+      <div class="training-scroll">
+        <table class="training-table">
+          <thead>
+            <tr><th scope="col">시작 시각</th><th scope="col">모델</th><th scope="col">상태</th>
+            <th scope="col">소요 시간</th><th scope="col">Fold</th><th scope="col">등록 버전</th>
+            <th scope="col">MLflow Run ID</th></tr>
+          </thead>
+          <tbody id="training-history"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card training-detail" aria-labelledby="training-detail-title">
+      <h3 id="training-detail-title">학습 상세</h3>
+      <p id="training-detail">선택한 작업이 없습니다.</p>
+      <button id="training-retry" type="button" class="secondary" hidden>같은 설정으로 다시 실행</button>
+      <h4 id="training-log-title">로그</h4>
+      <pre id="training-log" class="training-log" aria-labelledby="training-log-title"></pre>
+    </section>
+  </div>
+</section>
+<section class="card" hidden="" id="panel-invite"><h2>작업자 초대</h2><form hidden="" id="invite-form">
+<label for="invite-email">초대할 작업자 이메일</label>
+<input id="invite-email" name="email" required="" type="email"/>
+<button type="submit">초대 링크 발급</button>
+<label for="invite-link">발급된 초대 링크</label>
+<input id="invite-link" readonly="" type="url"/>
+<p id="invite-status" role="status"></p>
+</form></section></main>
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title">삭제할 이미지 선택</h2>
+  <button id="select-all-delete" type="button" class="secondary">전체 선택</button>
+  <label for="delete-filter">분류</label><select id="delete-filter"></select>
+  <div id="delete-options"></div>
+  <p id="delete-count" role="status"></p>
+  <div class="row">
+    <button id="confirm-delete" type="button" disabled>이미지 삭제</button>
+    <button id="cancel-delete" class="secondary" type="button">취소</button>
+  </div>
+</dialog>
+<dialog id="reinspect-dialog" aria-labelledby="reinspect-title">
+  <h2 id="reinspect-title">재검사할 이미지 선택</h2>
+  <button id="select-all-reinspect" type="button" class="secondary">전체 선택</button>
+  <label for="reinspect-filter">분류</label><select id="reinspect-filter"></select>
+  <div id="reinspect-options"></div>
+  <p id="reinspect-count" role="status"></p>
+  <div class="row">
+    <button id="confirm-reinspect" type="button" disabled>선택 이미지 재검사</button>
+    <button id="cancel-reinspect" class="secondary" type="button">취소</button>
+  </div>
+</dialog>
+<dialog id="export-dialog" aria-labelledby="export-title">
+  <h2 id="export-title">JSON으로 저장할 검사 이미지 선택</h2>
+  <label for="export-filter">분류</label><select id="export-filter"></select>
+  <button id="select-all-export" type="button" class="secondary">전체 선택</button>
+  <div id="download-options"></div>
+  <form method="dialog" class="row">
+    <button id="confirm-export" type="button" disabled>선택 저장</button>
+    <button class="secondary">닫기</button>
+  </form>
+</dialog>
+<script src="./assets/zerodefect-ui/inspection.js"></script>
+<script src="./assets/zerodefect-ui/session.js"></script>
+<script src="./assets/zerodefect-ui/text-size.js"></script>
+    <!-- gitops-smoke-test: 2026-12-10 -->
+</body>
+</html>

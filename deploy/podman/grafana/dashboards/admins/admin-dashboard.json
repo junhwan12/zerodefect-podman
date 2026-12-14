@@ -1,0 +1,551 @@
+{
+  "id": null,
+  "uid": "admin-dashboard",
+  "title": "관리자 대시보드",
+  "description": "dev 신규 구성. 원래 판정과 최종 판정, 재검토 대기를 구분한다.",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "timezone": "Asia/Seoul",
+  "refresh": "15s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "검사 응답 시간 p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dev-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dev-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(defectcatch_predict_request_duration_seconds_bucket[5m])))",
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "검사 서버 오류율",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dev-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dev-prometheus"
+          },
+          "expr": "100 * (sum(rate(defectcatch_predict_requests_total{status_code=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(defectcatch_predict_requests_total[5m])), 1e-9)",
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "조회 기간 DB 저장 실패",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dev-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dev-prometheus"
+          },
+          "expr": "sum(increase(defectcatch_inference_save_total{result=\"error\"}[$__range])) or vector(0)",
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "title": "전체 재검토 대기",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"대기 수\" FROM inference_review_queue WHERE cancelled_at IS NULL",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "title": "작업자별 확정 검사 집계",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT r.user_id AS \"작업자 ID\", count(*) AS \"검사 수\", count(*) FILTER (WHERE COALESCE(r.reviewed_label, r.prediction) = 'defect') AS \"최종 불량 수\" FROM inference_requests r WHERE r.review_status IN ('not_required', 'finalized') AND $__timeFilter(r.created_at) GROUP BY 1 ORDER BY 2 DESC",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 6,
+      "title": "최근 확정 검사 50건",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT r.created_at AS \"검사 시각\", r.user_id AS \"작업자 ID\", r.filename AS \"파일명\", r.prediction AS \"원래 모델 판정\", COALESCE(r.reviewed_label, r.prediction) AS \"최종 판정\", r.review_status AS \"검토 상태\", r.total_latency_ms AS \"처리 시간(ms)\" FROM inference_requests r WHERE r.review_status IN ('not_required', 'finalized') AND $__timeFilter(r.created_at) ORDER BY r.created_at DESC, r.id DESC LIMIT 50",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 7,
+      "title": "검사 처리량 (분당)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dev-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dev-prometheus"
+          },
+          "expr": "sum(rate(defectcatch_predict_requests_total[1m])) * 60 or vector(0)",
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "title": "오늘 확정 검사",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"검사 수\" FROM inference_requests r WHERE r.review_status IN ('not_required', 'finalized') AND r.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 9,
+      "title": "오늘 최종 불량",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"불량 수\" FROM inference_requests r WHERE r.review_status IN ('not_required', 'finalized') AND r.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul') AND COALESCE(r.reviewed_label, r.prediction) = 'defect'",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 10,
+      "title": "오늘 최종 불량률",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(100.0 * count(*) FILTER (WHERE COALESCE(r.reviewed_label, r.prediction) = 'defect') / NULLIF(count(*), 0), 0) AS \"불량률\" FROM inference_requests r WHERE r.review_status IN ('not_required', 'finalized') AND r.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 11,
+      "title": "오늘 생성된 재검토 대기",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"대기 수\" FROM inference_review_queue WHERE cancelled_at IS NULL AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 12,
+      "title": "시간대별 확정 검사·최종 불량",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT $__timeGroupAlias(r.created_at, '1h'), count(*) AS \"검사 수\", count(*) FILTER (WHERE COALESCE(r.reviewed_label, r.prediction) = 'defect') AS \"불량 수\" FROM inference_requests r WHERE r.review_status IN ('not_required', 'finalized') AND $__timeFilter(r.created_at) GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "title": "재검토 대기 생성 시각별 집계",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('hour', created_at) AS \"생성 시간\", count(*) AS \"현재 대기 수\" FROM inference_review_queue WHERE cancelled_at IS NULL AND $__timeFilter(created_at) GROUP BY 1 ORDER BY 1 DESC",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 14,
+      "title": "오늘 최종 결함 유형 집계",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "dev-inference"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "dev-inference"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT CASE COALESCE(r.reviewed_defect_type, c.defect_type) WHEN 'brown' THEN '갈적색' WHEN 'black' THEN '흑색' WHEN 'blue' THEN '청색' WHEN 'surface' THEN '표면' ELSE '유형 없음' END AS \"결함 유형\", count(*) AS \"건수\" FROM inference_requests r LEFT JOIN classifier_results c ON c.request_id = r.id WHERE r.review_status IN ('not_required', 'finalized') AND r.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul') AND COALESCE(r.reviewed_label, r.prediction) = 'defect' GROUP BY 1 ORDER BY 2 DESC",
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}

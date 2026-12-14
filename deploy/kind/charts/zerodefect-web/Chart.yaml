@@ -1,0 +1,5 @@
+apiVersion: v2
+name: zerodefect-web
+description: ZeroDefect web deployment, service, and ingress
+type: application
+version: 0.1.0

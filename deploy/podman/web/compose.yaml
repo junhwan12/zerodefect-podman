@@ -1,0 +1,21 @@
+name: zerodefect-dev-web
+
+services:
+  web:
+    image: localhost/ksdd2/web:v3
+    container_name: zerodefect-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      WEB_DNS_RESOLVER: "192.0.2.9"
+      WEB_API_UPSTREAM: "api:8000"
+      WEB_GRAFANA_UPSTREAM: "grafana:3000"
+    networks:
+      dev:
+        ipv4_address: 192.0.2.8
+
+networks:
+  dev:
+    external: true
+    name: zerodefect-dev-net

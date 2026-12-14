@@ -1,0 +1,21 @@
+name: zerodefect-dev-monitoring
+
+services:
+  prometheus:
+    image: localhost/ksdd2/prometheus:v1
+    restart: unless-stopped
+    volumes:
+      - ./prometheus:/etc/prometheus:ro,Z
+      - prometheus-data:/prometheus
+    networks:
+      dev:
+        aliases:
+          - prometheus
+
+networks:
+  dev:
+    external: true
+    name: zerodefect-dev-net
+
+volumes:
+  prometheus-data:

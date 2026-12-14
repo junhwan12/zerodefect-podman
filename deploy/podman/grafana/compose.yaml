@@ -1,0 +1,27 @@
+name: zerodefect-dev-grafana
+
+services:
+  grafana:
+    image: localhost/ksdd2/grafana:v1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?}
+      GF_SERVER_ROOT_URL: "http://localhost:18080/grafana/"
+      GF_AUTH_PROXY_WHITELIST: "192.0.2.8"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro,Z
+      - ./dashboards:/var/lib/grafana/dashboards:ro,Z
+    networks:
+      dev:
+        aliases:
+          - grafana
+
+networks:
+  dev:
+    external: true
+    name: zerodefect-dev-net
+
+volumes:
+  grafana-data:
