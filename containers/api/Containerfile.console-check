@@ -1,0 +1,19 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+ARG KUBECTL_VERSION=v1.36.7
+
+COPY containers/api/install_kubectl.py /tmp/install_kubectl.py
+RUN KUBECTL_VERSION=${KUBECTL_VERSION} python /tmp/install_kubectl.py \
+    && rm /tmp/install_kubectl.py \
+    && pip install --no-cache-dir fastapi==0.115.6
+
+COPY serving/api/workspace_console.py /app/
+
+ENV HOME=/tmp \
+    USER=zerodefect \
+    LOGNAME=zerodefect \
+    PYTHONDONTWRITEBYTECODE=1
+
+USER 10001:10001
+CMD ["python"]
