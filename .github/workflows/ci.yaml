@@ -12,6 +12,8 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}/serving/api
     steps:
       - name: 코드 받기
         uses: actions/checkout@v4
@@ -24,8 +26,7 @@ jobs:
       - name: 테스트 도구 설치
         run: |
           python -m pip install --upgrade pip
-          pip install pytest
-          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+          pip install -r requirements-dev.txt
 
       - name: 테스트 실행
         run: pytest -q

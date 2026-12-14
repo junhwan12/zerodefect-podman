@@ -47,6 +47,8 @@ env:
 
 jobs:
   changes:
+    # PR builds need no NCR credentials. Legacy deployment is opt-in.
+    if: github.event_name == 'pull_request' || vars.ENABLE_LEGACY_NCR_DEPLOY == 'true'
     runs-on: ubuntu-latest
     outputs:
       images: ${{ steps.pick.outputs.images }}
@@ -128,13 +130,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set build context and tag
+        env:
+          NCR_REGISTRY: ${{ secrets.NCR_REGISTRY }}
         run: |
           case "${{ matrix.image }}" in
             mlflow)         echo "CONTEXT=infra/mlops/mlflow"         >> "$GITHUB_ENV" ; echo "BUILD_FILE=containers/mlflow/Containerfile" >> "$GITHUB_ENV" ;;
             api)            echo "CONTEXT=serving/api"                >> "$GITHUB_ENV" ; echo "BUILD_FILE=containers/api/Containerfile" >> "$GITHUB_ENV" ;;
             experiments-ui) echo "CONTEXT=infra/mlops/experiments-ui" >> "$GITHUB_ENV" ; echo "BUILD_FILE=infra/mlops/experiments-ui/Dockerfile" >> "$GITHUB_ENV" ;;
           esac
-          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          short_sha="${GITHUB_SHA::7}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            image_tag="zerodefect-ci/${{ matrix.image }}:$short_sha"
+          else
+            if [ -z "$NCR_REGISTRY" ]; then
+              echo "::error::NCR_REGISTRY must be configured for publishing"
+              exit 1
+            fi
+            image_tag="$NCR_REGISTRY/$REGISTRY_PATH/${{ matrix.image }}:$short_sha"
+          fi
+          echo "IMAGE_TAG=$image_tag" >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -152,7 +166,7 @@ jobs:
           context: ${{ env.CONTEXT }}
           file: ${{ env.BUILD_FILE }}
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ secrets.NCR_REGISTRY }}/${{ env.REGISTRY_PATH }}/${{ matrix.image }}:${{ env.SHORT_SHA }}
+          tags: ${{ env.IMAGE_TAG }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
