@@ -1,0 +1,17 @@
+additionalArguments: []
+ingressClass:
+  enabled: true
+  isDefaultClass: false
+ports:
+  web:
+    nodePort: 30080
+providers:
+  kubernetesIngress:
+    enabled: true
+    ingressEndpoint:
+      hostname: service-2.example.invalid
+    publishedService:
+      enabled: false
+service:
+  spec:
+    type: NodePort

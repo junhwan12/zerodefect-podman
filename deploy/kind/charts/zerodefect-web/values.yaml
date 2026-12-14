@@ -1,0 +1,4 @@
+ingress:
+  className: traefik
+  host: service-2.example.invalid
+image: "service-3.example.invalid/ksdd2/web@sha256:9e4fb3e15d7282a7be6c47a66eeddf399254140872a73b6914a2738d07760123"

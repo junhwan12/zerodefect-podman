@@ -1,0 +1,24 @@
+name: zerodefect-dev-mlflow
+
+services:
+  mlflow:
+    image: localhost/ksdd2/mlflow:v2
+    restart: unless-stopped
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - mlflow-artifacts:/mlartifacts
+    networks:
+      dev:
+        aliases:
+          - mlflow
+
+networks:
+  dev:
+    external: true
+    name: zerodefect-dev-net
+
+volumes:
+  mlflow-artifacts:

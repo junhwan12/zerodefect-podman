@@ -1,0 +1,11 @@
+FROM docker.io/library/nginx:latest
+
+COPY serving/web/ /usr/share/nginx/html/
+
+# 환경별 주소만 치환하고 Nginx 내부 변수는 보존한다.
+ENV NGINX_ENVSUBST_FILTER=^WEB_
+
+# 시작 시 기본 설정 파일을 생성한다.
+COPY containers/web/default.conf.template /etc/nginx/templates/default.conf.template
+
+EXPOSE 80
