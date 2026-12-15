@@ -194,7 +194,11 @@
   window.addEventListener("session-ready", event => {
     user = event.detail; $("lot-create").hidden = user?.role !== "admin"; loadLots();
   });
+  let refreshTimer;
+
   window.addEventListener("console-session-reset", () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = undefined;
     epoch++; detailEpoch++; user=null;lots=[];selected=null;next=null;busy=false;
     for (const control of controls) control.abort(); controls.clear();
     $("lot-rows").replaceChildren();$("lot-detail").hidden=true;$("lot-create").hidden=true;
@@ -205,9 +209,20 @@
     feedback("");renderSelectors();
   });
   window.addEventListener("console-tab-changed", event => { if(event.detail.name==="lots") loadLots(); });
-  let refreshTimer;
   window.addEventListener("lot-inspection-saved", () => {
-    clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{loadLots();if(selected)selectLot(selected.id);},500);
+    if (!user) return;
+    const current = epoch;
+
+    clearTimeout(refreshTimer);
+
+    refreshTimer = setTimeout(() => {
+      refreshTimer = undefined;
+
+      if (!user || current !== epoch) return;
+
+      loadLots();
+      if (selected) selectLot(selected.id);
+    }, 500);
   });
   window.LotConsole = {api, json, getLots:()=>lots, getUser:()=>user};
 })();

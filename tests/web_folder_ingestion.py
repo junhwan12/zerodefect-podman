@@ -223,6 +223,83 @@ try:
         assert not errors, errors
         print("PASS: No JavaScript runtime errors")
 
+
+        page.route(
+            "**/api/lots?*",
+            lambda route: route.fulfill(json={
+                "items": [],
+                "next_after": None
+            })
+        )
+
+        page.evaluate("""
+            () => window.dispatchEvent(new CustomEvent(
+                'session-ready', {
+                    detail: {id: 1, role: 'worker'}
+                }
+            ))
+        """)
+
+        expect(page.locator("#lots-feedback")).to_have_text(
+            "Lot 목록 조회 완료"
+        )
+
+        counts = page.evaluate("""
+            async () => {
+                let requests = 0;
+                const original = window.fetch;
+
+                window.fetch = function (...args) {
+                    if (String(args[0]).startsWith('/api/lots?')) {
+                        requests++;
+                    }
+                    return original.apply(this, args);
+                };
+
+                try {
+                    window.dispatchEvent(
+                        new Event('lot-inspection-saved')
+                    );
+
+                    window.dispatchEvent(
+                        new Event('console-session-reset')
+                    );
+
+                    window.dispatchEvent(new CustomEvent(
+                        'session-ready', {
+                            detail: {id: 2, role: 'worker'}
+                        }
+                    ));
+
+                    await new Promise(r => setTimeout(r, 700));
+                    const afterReset = requests;
+
+                    window.dispatchEvent(
+                        new Event('lot-inspection-saved')
+                    );
+
+                    await new Promise(r => setTimeout(r, 700));
+
+                    return {
+                        afterReset,
+                        afterSave: requests
+                    };
+                } finally {
+                    window.fetch = original;
+                }
+            }
+        """)
+
+        print("Lot refresh timer counts:", counts)
+
+        assert counts == {
+            "afterReset": 1,
+            "afterSave": 2
+        }, counts
+
+        print("PASS: Session-scoped Lot refresh timer")
+        assert not errors, errors
+
         browser.close()
 finally:
     server.shutdown()
