@@ -57,3 +57,11 @@
 ## 이력 복원
 
 삭제 전 파일은 위 기준 커밋에 보존되어 있다. 필요한 파일만 `git restore --source=<기준 커밋> -- <파일 경로>`로 복원하고 변경을 검토한다. 전체 저장소 reset이나 실행 중인 서비스의 재배포는 필요하지 않다.
+
+## 추가 정리
+
+- 미사용 Streamlit 실험 UI 제거
+- 중복 Nginx default.conf 제거
+- 불필요한 MLflow .gitkeep 제거
+- Nginx 설정 관리 원본은 containers/web/default.conf.template 유지
+- 기존 MLflow 및 모델 학습 기능 유지

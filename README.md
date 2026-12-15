@@ -277,7 +277,7 @@ flowchart TD
 | [serving/api](serving/api/README.md) · [serving/web](serving/web/README.md) | 추론 API와 작업자 화면 |
 | [containers](containers/) · [deploy/podman](deploy/podman/README.md) | 이미지 빌드 및 개발 환경 |
 | [deploy/kind](deploy/kind/) | 과거 Kubernetes 사전 검증 |
-| [infra/mlops](infra/mlops/README.md) | MLflow 이미지 빌드 입력과 선택적 실험 화면 |
+| [infra/mlops](infra/mlops/README.md) | MLflow 이미지 빌드 입력 |
 | [model](model/) · [tests](tests/) | 모델 관련 코드 및 기능별 테스트 |
 | [deploy/kubeadm/console](deploy/kubeadm/console/) | 작업장 조회 전용 RBAC |
 | 별도 팀 저장소의 과거 `junhwan/project2-infra` 스냅샷 | 기존 kubeadm 매니페스트·DB 권한 SQL·NFS·HAProxy 자료. 이 저장소 `main`에 전체 통합됐다고 가정하지 않는다. |
@@ -484,7 +484,7 @@ mv "$DIR/.capture-001.png.part" "$DIR/capture-001.png"
 
 현재 실행 설정은 `deploy/podman/`, DB 스키마는 `deploy/podman/db/init/sql/`, Grafana 대시보드는 `dashboards/workers/`와 `dashboards/admins/`를 관리 원본으로 사용한다. 기존 서버의 `/opt` 실행 설정과 저장소 파일이 자동 동기화된다고 가정하지 않는다.
 
-이전 NCR 배포 스택·중복 SQL·중복 대시보드·일회성 콘솔 시험 파일은 제거했다. Jenkins와 kind 설정은 서로 참조하고 외부 작업의 사용 여부를 확인하지 못했으므로 과거 실습 자료로 유지한다. GPU 학습·실험 UI·비동기 큐·테스트·001~015 마이그레이션은 현재 실행하지 않는다는 이유만으로 삭제하지 않는다. GPU 수동 워크플로는 `GPU_TRAINING_PYTHON` 저장소 변수로 실행 파일 경로를 지정한다.
+이전 NCR 배포 스택·중복 SQL·중복 대시보드·일회성 콘솔 시험 파일은 제거했다. Jenkins와 kind 설정은 서로 참조하고 외부 작업의 사용 여부를 확인하지 못했으므로 과거 실습 자료로 유지한다. GPU 학습·비동기 큐·테스트·001~015 마이그레이션은 현재 실행하지 않는다는 이유만으로 삭제하지 않는다. GPU 수동 워크플로는 `GPU_TRAINING_PYTHON` 저장소 변수로 실행 파일 경로를 지정한다.
 
 이 정리는 Git 파일과 참조만 변경하며 서버 컨테이너·namespace·PV/PVC·NFS 파일·DB를 삭제하지 않는다. 제거된 파일은 Git 이력으로 복원할 수 있다.
 
