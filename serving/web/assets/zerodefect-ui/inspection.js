@@ -961,9 +961,9 @@ function formatInspectionBox(box) {
     setInspectionServiceState("검사 서버 확인 중");
 
     try {
-      const response = await fetch("/api/health", {
+      const response = await window.ZeroDefectApi.request("/api/health", {
         cache: "no-store",
-        signal: AbortSignal.timeout(5000),
+        timeoutMs: 5000,
       });
       if (!response.ok) throw new Error("Health request failed");
       const health = await response.json();
@@ -1244,12 +1244,10 @@ function formatInspectionBox(box) {
     const message = $("model-info");
 
     try {
-      const response = await fetch("/api/models/versions", {
+      const response = await window.ZeroDefectApi.request("/api/models/versions", {
         cache: "no-store",
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(8000)
-        ]),
+        signal: controller.signal,
+        timeoutMs: 8000,
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();

@@ -41,7 +41,7 @@ def route_request(route):
         return route.abort()
 
     if req.resource_type == "script":
-        if Path(path).name != "inspection.js":
+        if Path(path).name not in ("api-client.js", "inspection.js"):
             return route.abort()
 
     route.continue_()

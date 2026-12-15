@@ -89,7 +89,7 @@ def route_request(route):
 
     if req.resource_type == "script":
         if Path(path).name not in (
-            "session.js", "inspection.js"
+            "api-client.js", "session.js", "inspection.js"
         ):
             return route.abort()
 
