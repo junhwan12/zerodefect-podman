@@ -1,0 +1,1 @@
+{"services":{"api":{"environment":{"LLM_PROVIDER":"${LLM_PROVIDER:-ollama}","LLM_BASE_URL":"${LLM_BASE_URL:-http://ollama:11434}","LLM_MODEL":"${LLM_MODEL:-qwen2.5:1.5b}","LLM_API_KEY":"${LLM_API_KEY:-}"}}}}
