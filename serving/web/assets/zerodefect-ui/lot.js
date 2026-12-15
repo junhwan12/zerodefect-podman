@@ -11,14 +11,19 @@
   };
   async function api(path, options = {}) {
     const control = new AbortController(); controls.add(control);
-    const timer = setTimeout(() => control.abort(), 15000);
     try {
-      const response = await fetch("/api" + path, {cache: "no-store", credentials: "same-origin", ...options, signal: control.signal});
+      const response = await window.ZeroDefectApi.request("/api" + path, {
+        cache: "no-store",
+        credentials: "same-origin",
+        ...options,
+        signal: control.signal,
+        timeoutMs: 15000,
+      });
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) window.dispatchEvent(new Event("inspection-session-expired"));
       if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `요청 실패 (HTTP ${response.status})`);
       return data;
-    } finally { clearTimeout(timer); controls.delete(control); }
+    } finally { controls.delete(control); }
   }
   const json = (method, payload) => ({method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
   function renderSelectors() {

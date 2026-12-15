@@ -69,6 +69,11 @@ try:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/*", route_request)
 
+        page.route(
+            "**/assets/zerodefect-ui/api-client.js",
+            lambda route: route.continue_()
+        )
+
         page.goto(base + "/zerodefect-ui.html")
 
         page.evaluate("""
