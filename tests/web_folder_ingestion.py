@@ -128,6 +128,98 @@ try:
 
         print("PASS: Resume collection")
 
+        # Hold the previous Lot request in flight.
+        held = []
+
+        page.evaluate("""
+            () => {
+                window.__oldLotSettled = false;
+                const original = Response.prototype.json;
+
+                Response.prototype.json = async function (...args) {
+                    const data = await original.apply(this, args);
+
+                    if (this.url.includes('/api/lots/lot-1/folder-sources')) {
+                        setTimeout(() => {
+                            window.__oldLotSettled = true;
+                        }, 0);
+                    }
+
+                    return data;
+                };
+            }
+        """)
+
+        page.route(
+            "**/api/lots/lot-1/folder-sources",
+            lambda route: held.append(route),
+            times=1
+        )
+
+        page.route(
+            "**/api/lots/lot-2/folder-sources",
+            lambda route: route.fulfill(json={
+                "worker_enabled": True,
+                "items": [{
+                    **source,
+                    "id": "source-2",
+                    "input_directory": "/folder-input/source-2"
+                }]
+            })
+        )
+
+        with page.expect_request(
+            "**/api/lots/lot-1/folder-sources"
+        ):
+            page.locator("#folder-refresh").click()
+
+        page.evaluate("""
+            () => window.dispatchEvent(new CustomEvent(
+                'lot-detail-selected', {
+                    detail: {
+                        id: 'lot-2',
+                        line_id: 1,
+                        can_manage: true,
+                        state: 'OPEN',
+                        shipment: 'PENDING'
+                    }
+                }
+            ))
+        """)
+
+        # Lot B must load while Lot A is still pending.
+        expect(page.get_by_text(
+            "NFS 입력 루트 아래 폴더명: source-2",
+            exact=True
+        )).to_be_visible(timeout=3000)
+
+        assert len(held) == 1
+
+        held[0].fulfill(json={
+            "worker_enabled": True,
+            "items": [source]
+        })
+
+        print("PASS: New Lot loads while previous request is pending")
+
+        page.wait_for_function(
+            "() => window.__oldLotSettled === true"
+        )
+
+        expect(page.get_by_text(
+            "NFS 입력 루트 아래 폴더명: source-2",
+            exact=True
+        )).to_be_visible()
+
+        expect(page.get_by_text(
+            "NFS 입력 루트 아래 폴더명: source-1",
+            exact=True
+        )).to_have_count(0)
+
+        print("PASS: Stale response isolation")
+
+
+
         assert not errors, errors
         print("PASS: No JavaScript runtime errors")
 

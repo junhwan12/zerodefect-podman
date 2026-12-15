@@ -6,10 +6,11 @@
   section.innerHTML='<h3>폴더 자동 검사</h3><p>입력 폴더는 이 Lot과 등록 계정에 고정 연결됩니다. 원본 파일은 삭제하지 않습니다.</p><button type="button" id="folder-register">입력 폴더 등록</button> <button type="button" id="folder-refresh">상태 새로고침</button><p role="status" id="folder-status"></p><div id="folder-sources"></div>';
   detail.append(section);
   const status=section.querySelector('#folder-status'),box=section.querySelector('#folder-sources'),create=section.querySelector('#folder-register');
-  let lot=null,generation=0,timer,loading=false;
+  let lot=null,generation=0,timer,loadingGeneration=null;
   async function load() {
-    if(!lot || detail.hidden || loading)return;
-    loading=true;const current=generation,id=lot.id;
+    if(!lot || detail.hidden || loadingGeneration===generation)return;
+    const current=generation,id=lot.id;
+    loadingGeneration=current;
     try {
       const result=await api(`/lots/${id}/folder-sources`);
       if(current!==generation)return;
@@ -31,7 +32,7 @@
         card.append(list);box.append(card);
       }
     }catch(error){if(current===generation)status.textContent=error.message;}
-    finally{loading=false;}
+    finally{if(loadingGeneration===current)loadingGeneration=null;}
   }
   async function mutate(path,options){
     const current=generation;
