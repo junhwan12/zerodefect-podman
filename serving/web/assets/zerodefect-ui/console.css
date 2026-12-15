@@ -268,15 +268,6 @@ main.console-shell.aux-collapsed .console-aux-panel {
   border-color: var(--blue-border);
   color: var(--blue-ink);
 }
-.nav-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  flex: none;
-  opacity: .55;
-}
-.tabs button[aria-pressed="true"] .nav-dot { opacity: 1; }
 
 main.console-shell.sidebar-collapsed .sidebar-section-label,
 main.console-shell.sidebar-collapsed .nav-text,
@@ -925,18 +916,6 @@ tbody tr:hover { background: var(--surface-hover); }
 #invite-status { grid-column: 1 / -1; margin: 0; }
 
 /* 작업장 표 개편 스타일 */
-.workspace-chip {
-  background: var(--surface-subtle);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  padding: 8px 14px;
-  font-weight: 600;
-}
-.workspace-chip[aria-pressed="true"] {
-  background: var(--blue-soft);
-  border-color: var(--blue);
-  color: var(--blue-ink);
-}
 #workspace-resources {
   margin-top: 12px;
 }
@@ -1128,7 +1107,6 @@ main.console-shell.sidebar-collapsed { --sidebar-width: 64px; }
 #workspace-refresh { width: auto; flex: none; }
 .workspace-connection-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 6px 0 16px; }
 .workspace-selector { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.workspace-chip { width: auto; min-width: 100px; border-radius: 4px; }
 .workspace-data-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); align-items: start; gap: 18px; }
 #workspace-resources { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .workspace-resource-group { min-width: 0; overflow: hidden; border-radius: 4px; }
