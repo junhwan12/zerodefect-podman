@@ -80,7 +80,7 @@ def select_lot(page, lot):
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 1920, "height": 1080})
 
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/*", route_request)
