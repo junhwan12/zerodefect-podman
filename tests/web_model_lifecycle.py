@@ -199,6 +199,7 @@ try:
         print("PASS: Model polling restarted and stopped normally")
 
         assert not errors, errors
+
         page.unroute_all(behavior="wait")
 
         browser.close()

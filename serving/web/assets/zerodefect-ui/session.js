@@ -10,6 +10,7 @@
   const submit = form.querySelector('button[type="submit"]');
 
   let currentRole = null;
+  let currentAccountId = null;
   let currentPlatformAdmin = false;
   let workspaceGeneration = 0;
 
@@ -745,9 +746,24 @@
     resetWorkspaces();
     document.querySelector('[data-tab="workspaces"]').hidden = true;
     document.getElementById("panel-workspaces").hidden = true;
-    const response = await fetch("/api/auth/me");
+    const response = await fetch("/api/auth/me", {cache: "no-store"});
     if (response.ok) {
       const user = await response.json();
+
+      if (user.id == null) {
+        throw new Error("계정 식별 정보를 확인할 수 없습니다.");
+      }
+
+      if (currentAccountId !== null && currentAccountId !== user.id) {
+        screen.style.display = "none";
+        form.hidden = true;
+        registerForm.hidden = true;
+        window.location.reload();
+        return;
+      }
+
+      currentAccountId = user.id;
+
       const accountName = document.getElementById("account-name");
       const account = user.account_name || user.email || "";
       accountName.textContent = account.split("@", 1)[0];
