@@ -349,7 +349,10 @@ def read_current_user(
 
     with db.connect_db() as conn:
         row = conn.execute(
-            "SELECT email FROM users WHERE id = %s",
+            "SELECT u.email, EXISTS ("
+            "SELECT 1 FROM platform_admins p "
+            "WHERE p.user_id = u.id AND p.is_active"
+            ") FROM users u WHERE u.id = %s",
             (user_id,),
         ).fetchone()
 
@@ -360,6 +363,7 @@ def read_current_user(
         "id": user_id,
         "role": role,
         "account_name": row[0].split("@", 1)[0],
+        "platform_admin": bool(row[1]),
     }
 
 @app.post("/auth/logout")
