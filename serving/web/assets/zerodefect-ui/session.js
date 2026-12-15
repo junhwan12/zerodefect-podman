@@ -1,3 +1,4 @@
+/* global formatInspectionBox:readonly */
 (() => {
   const form = document.getElementById("login-form");
   const status = document.getElementById("login-status");
@@ -992,7 +993,6 @@
     dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Seoul", hourCycle: "h23",
   });
   const defectNames = { brown: "갈적색", blue: "청색", black: "흑색", surface: "표면" };
-  let historyPage = 1;
   let historyFilters = new URLSearchParams();
   let activeHistoryButton;
 
@@ -1013,7 +1013,6 @@
     workerField.hidden = true;
     workerSelect.disabled = true;
     workerSelect.replaceChildren(new Option("전체 작업자", ""));
-    historyPage = 1;
     historyFilters = new URLSearchParams();
     historyRows.replaceChildren();
     historyTable.hidden = true;
@@ -1264,7 +1263,6 @@
       historyDetailData.replaceChildren();
       historyDetailData.hidden = true;
       for (const record of records) addHistoryRecord(record);
-      historyPage = page;
       historyFilters = filters;
       historyTable.hidden = records.length === 0;
       historyStatus.textContent = records.length
