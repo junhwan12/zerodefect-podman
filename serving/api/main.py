@@ -226,6 +226,9 @@ from admin_management import require_platform
 from workspace_console import install_workspace_routes
 install_workspace_routes(app, db, get_current_user, require_platform)
 
+from lot_management import install_lot_routes, require_lot, persist_lot_prediction
+install_lot_routes(app, db, get_current_user)
+
 
 class TrainingJobPayload(BaseModel):
     model: Literal["anomaly", "classifier", "both"]
@@ -478,6 +481,7 @@ def read_inference_history(
     reviewed: Literal["normal", "defect", "unreviewed"] | None = None,
     anomaly_min: float | None = None,
     anomaly_max: float | None = None,
+    lot_id: UUID | None = None,
     confidence_min: float | None = Query(default=None, ge=0, le=1),
     confidence_max: float | None = Query(default=None, ge=0, le=1),
 ):
@@ -502,11 +506,13 @@ def read_inference_history(
         )
     page_size = 50
     with db.connect_db() as conn:
+        if lot_id is not None:
+            require_lot(conn, lot_id, user_id)
         records, total = db.list_inference_requests(
             conn, user_id, role, filename=filename, prediction=prediction,
             start=start, end=end, offset=(page - 1) * page_size, limit=page_size,
             worker_id=worker_id,
-            reviewed=reviewed, anomaly_min=anomaly_min, anomaly_max=anomaly_max,
+            lot_id=lot_id, reviewed=reviewed, anomaly_min=anomaly_min, anomaly_max=anomaly_max,
             confidence_min=confidence_min, confidence_max=confidence_max,
         )
 
@@ -808,9 +814,17 @@ async def perform_prediction(
     *,
     automation_conn=None,
     automation_job_id=None,
+    lot_id=None,
 ):
     user_id, _ = user
     started_at = time.perf_counter()
+    if lot_id is not None:
+        if not db.ENABLED:
+            raise HTTPException(503, "Lot 검사는 DB 연결이 필요합니다.")
+        def check_lot():
+            with db.connect_db() as conn:
+                require_lot(conn, lot_id, user_id, writable=True)
+        await run_in_threadpool(check_lot)
 
     registry_pair = app.state.registry_models.get(model_choice)
 
@@ -882,7 +896,11 @@ async def perform_prediction(
 
     review_required = response["review_required"]
 
-    if automation_conn is not None:
+    if lot_id is not None:
+        record["lot_id"] = str(lot_id)
+        await run_in_threadpool(persist_lot_prediction, db, record, review_required)
+        response["lot_id"] = str(lot_id)
+    elif automation_conn is not None:
         await run_in_threadpool(db.persist_automatic_inference, automation_conn, record, review_required)
     elif review_required:
         # The browser can finalize or cancel as soon as it receives the request ID.
@@ -905,8 +923,9 @@ async def predict(
     file: UploadFile = File(...),
     model_choice: str = Form("champion"),
     user: tuple[int, str] = Depends(get_current_user),
+    lot_id: UUID | None = Form(default=None),
 ):
-    return await perform_prediction(background_tasks, file, model_choice, user)
+    return await perform_prediction(background_tasks, file, model_choice, user, lot_id=lot_id)
 
 
 from automation import install_automation_routes

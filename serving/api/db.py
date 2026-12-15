@@ -62,6 +62,9 @@ def insert_inference(conn, record, created_at=None):
             created_at,
         ),
     )
+    if record.get("lot_id"):
+        conn.execute("UPDATE inference_requests SET lot_id=%s WHERE id=%s",
+                     (record["lot_id"], record["id"]))
     conn.execute(
         "INSERT INTO detector_results "
         "(request_id, model_name, model_version, anomaly_score, "
@@ -118,6 +121,8 @@ def stage_inference_review(record):
 
 def finalize_inference_review(request_id, user_id, label, defect_type, boxes):
     with connect_db() as conn, conn.cursor(row_factory=dict_row) as cur:
+        from lot_management import lock_review_lot
+        lock_review_lot(conn, request_id, user_id)
         cur.execute(
             """
             SELECT created_at, payload, cancelled_at
@@ -193,13 +198,14 @@ def list_history_workers(conn):
 def list_inference_requests(conn, user_id, role, *, filename=None, prediction=None,
                             start=None, end=None, offset=0, limit=50, worker_id=None,
                             reviewed=None, anomaly_min=None, anomaly_max=None,
-                            confidence_min=None, confidence_max=None):
+                            confidence_min=None, confidence_max=None, lot_id=None):
     model_joins = """
             LEFT JOIN detector_results AS d ON d.request_id = r.id
             LEFT JOIN classifier_results AS c ON c.request_id = r.id
     """
     conditions = """
             WHERE r.review_status IN ('not_required', 'finalized')
+              AND (%(lot_id)s::uuid IS NULL OR r.lot_id=%(lot_id)s::uuid)
               AND (%(role)s = 'admin' OR r.user_id = %(user_id)s)
               AND (%(worker_id)s::bigint IS NULL OR r.user_id = %(worker_id)s::bigint)
               AND (%(filename)s::text IS NULL OR
@@ -216,7 +222,7 @@ def list_inference_requests(conn, user_id, role, *, filename=None, prediction=No
               AND (%(end)s::timestamptz IS NULL OR r.created_at < %(end)s)
     """
     params = dict(
-        role=role, user_id=user_id, worker_id=worker_id, filename=filename,
+        role=role, user_id=user_id, worker_id=worker_id, filename=filename, lot_id=lot_id,
         prediction=prediction, start=start, end=end, offset=offset, limit=limit,
         reviewed=reviewed, anomaly_min=anomaly_min, anomaly_max=anomaly_max,
         confidence_min=confidence_min, confidence_max=confidence_max,
