@@ -17,6 +17,7 @@ base = f"http://127.0.0.1:{server.server_port}"
 
 session = {"id": 1}
 errors = []
+predictions = []
 
 
 def route_request(route):
@@ -59,6 +60,28 @@ def route_request(route):
         return route.fulfill(json={
             "detectors": [{"version": 1, "status": "READY"}],
             "classifiers": [{"version": 1, "status": "READY"}]
+        })
+
+
+    if path == "/api/models/registry-d1-c1/prepare":
+        return route.fulfill(json={"status": "ready"})
+
+    if path == "/api/predict":
+        predictions.append(req.method)
+
+        if len(predictions) == 2:
+            session["id"] = None
+            return route.fulfill(status=401, json={
+                "detail": "Session expired"
+            })
+
+        return route.fulfill(json={
+            "is_anomaly": False,
+            "prediction": "normal",
+            "anomaly_score": 0.01,
+            "threshold": 0.5,
+            "review_required": False,
+            "boxes": []
         })
 
     if path.startswith("/api/"):
@@ -162,6 +185,94 @@ try:
         assert page.evaluate("window.__originalPage === true")
 
         print("PASS: Same-account data preservation")
+
+        page.locator("#files").set_input_files({
+            "name": "account-1-z-second.png",
+            "mimeType": "image/png",
+            "buffer": bytes(image)
+        })
+
+        expect(images).to_have_count(2)
+
+        for role in ("detector", "classifier"):
+            page.locator(f"#{role}-dropdown summary").click()
+
+            option = page.locator(
+                f"#{role}-options input[type=radio]"
+            ).first
+
+            expect(option).to_be_visible()
+            option.check()
+
+        page.evaluate("""
+            () => {
+                window.__predictCalls = [];
+                const original = window.fetch;
+
+                window.fetch = function(url, options) {
+                    if (url === '/api/predict') {
+                        window.__predictCalls.push({
+                            file: options.body.get('file').name,
+                            model: options.body.get('model_choice')
+                        });
+                    }
+
+                    return original.call(this, url, options);
+                };
+            }
+        """)
+
+        page.locator("#inspect-button").click()
+
+        expect(page.locator("#login-form")).to_be_visible()
+        expect(page.locator("#inspection-screen")).to_be_hidden()
+
+        assert predictions == ["POST", "POST"]
+
+        print("PASS: Inspection interrupted by HTTP 401")
+
+        login(page, 1)
+
+        expect(images).to_have_count(2)
+
+        normal = page.locator(
+            '#list .thumb[data-result="normal"]'
+        )
+
+        expect(normal).to_have_count(1)
+
+        resume = page.locator("#inspect-button")
+        expect(resume).to_have_text("검사 재개")
+        expect(resume).to_be_enabled()
+
+        print("PASS: Completed result and batch preserved")
+
+        resume.click()
+
+        expect(normal).to_have_count(2)
+        expect(page.locator("#inspection-action")).to_be_hidden()
+
+        assert predictions == ["POST", "POST", "POST"]
+
+        calls = page.evaluate("window.__predictCalls")
+
+        assert [call["file"] for call in calls] == [
+            "account-1-test.png",
+            "account-1-z-second.png",
+            "account-1-z-second.png"
+        ], calls
+
+        assert all(
+            call["model"] == "registry-d1-c1"
+            for call in calls
+        ), calls
+
+        print("PASS: Inspection batch resumed")
+        print("PASS: Completed image not inspected again")
+        print("PASS: Model selection preserved")
+
+        assert not errors, errors
+
 
         expire(page)
         login(page, 2)
