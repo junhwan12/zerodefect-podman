@@ -1275,25 +1275,16 @@ textarea { color:var(--ink); background:var(--surface); border:1px solid var(--i
 .inspection-lot-control { margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--line); }
 .inspection-lot-control select { width:100%; }
 
-/* 생산 라인 전체 조회와 오른쪽 도킹 탭. 타이포그래피 유지. */
-main.console-shell { padding-right:44px; }
+/* 생산 라인 전체 조회 */
 .production-line-card { margin:16px 0; }
 .production-line-card progress { width:100%; accent-color:var(--blue); margin:8px 0 18px; }
 #lines-overview { min-width:0; }
 .infrastructure-card { padding:12px 0 20px; border-bottom:1px solid var(--line); }
 .infrastructure-card .workspace-resource-group { margin:12px 0; }
-.aux-dock-rail { position:fixed; right:0; top:calc(var(--console-header-height) + 24px); z-index:35; display:flex; flex-direction:column; gap:8px; width:40px; }
-.aux-dock-rail button { writing-mode:vertical-rl; min-height:96px; padding:12px 8px; border-radius:4px 0 0 4px; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
-.aux-dock-rail button[aria-expanded="true"] { background:var(--blue-soft); color:var(--blue-ink); border-color:var(--blue-border); }
-.aux-dock-rail button[data-pinned="true"] { border-left:3px solid var(--blue); }
-main.console-shell.aux-peek { grid-template-columns:var(--sidebar-width) minmax(0,1fr); }
-main.console-shell.aux-peek .console-aux-panel { position:fixed; right:40px; top:var(--console-header-height); bottom:0; width:min(380px,calc(100vw - 44px)); z-index:34; box-shadow:-8px 0 24px #0002; }
 #ai-lot,#ai-request,#ai-question { width:100%; min-width:0; }
 #ai-messages { max-height:360px; overflow:auto; overflow-wrap:anywhere; }
 #ai-messages p { white-space:pre-wrap; }
 #ai-chat-form button { margin-top:8px; }
-@media(max-width:1600px) { .console-aux-panel { right:40px; width:min(380px,calc(100vw - 44px)); } }
-@media(max-width:900px) { main.console-shell,main.console-shell.sidebar-collapsed,main.console-shell.aux-collapsed,main.console-shell.aux-peek { padding-right:40px; grid-template-columns:minmax(0,1fr); } }
 
 /* history-sticky-and-page-note */
 #console-page-note {
@@ -1319,7 +1310,6 @@ main.console-shell.aux-peek .console-aux-panel { position:fixed; right:40px; top
 }
 
 /* left-sidebar-hover-v1: right panel uses the original toggle */
-#aux-dock-rail { display:none !important; }
 main.console-shell { padding-right:0; }
 @media(max-width:1600px) { .console-aux-panel { right:0; width:min(340px,90vw); } }
 @media(max-width:900px) {
