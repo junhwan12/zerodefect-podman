@@ -30,6 +30,7 @@
       $("aux-panel-"+key).hidden = !selected;
       if(selected && focus) button.focus();
     }
+    window.dispatchEvent(new CustomEvent("console-aux-tab-changed",{detail:{name}}));
     if(name==="field") refresh();
   }
   for (const name of ["ai","field"]) {
@@ -161,5 +162,6 @@
     if(lotId&&!window.LotConsole.getLots().some(lot=>lot.id===lotId)){$("field-lot").value="";selectLot();}
   });
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+  window.ConsoleCommunication = {setTab};
   $("toggle-aux-panel").addEventListener("click",()=>setTimeout(refresh,0));
 })();

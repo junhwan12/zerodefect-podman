@@ -95,6 +95,9 @@
   updateHeaderHeight();
 
   const narrowScreen = window.matchMedia("(max-width: 900px)");
+  let sidebarPeek = false;
+  let sidebarTimer;
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
   let sidebarCollapsed = narrowScreen.matches;
   let auxCollapsed = true;
   try {
@@ -107,14 +110,16 @@
   function applyShellPanels() {
     if (!shell) return;
     shell.classList.toggle("sidebar-collapsed", sidebarCollapsed);
+    shell.classList.toggle("sidebar-peek", sidebarCollapsed && sidebarPeek);
     shell.classList.toggle("aux-collapsed", auxCollapsed);
-    sidebarToggle?.setAttribute("aria-expanded", String(!sidebarCollapsed));
+    sidebarToggle?.setAttribute("aria-expanded", String(!sidebarCollapsed || sidebarPeek));
     auxToggle?.setAttribute("aria-expanded", String(!auxCollapsed));
     if (backdrop) backdrop.hidden = !narrowScreen.matches || sidebarCollapsed;
     if (sidebar) sidebar.inert = narrowScreen.matches && sidebarCollapsed;
   }
 
   sidebarToggle?.addEventListener("click", () => {
+    sidebarPeek = false;
     sidebarCollapsed = !sidebarCollapsed;
     applyShellPanels();
     try {
@@ -133,6 +138,24 @@
       // Ignore storage errors.
     }
   }
+
+  sidebarToggle?.addEventListener("pointerenter", () => {
+    if (!finePointer.matches || narrowScreen.matches || !sidebarCollapsed) return;
+    clearTimeout(sidebarTimer);
+    sidebarTimer = setTimeout(() => { sidebarPeek = true; applyShellPanels(); }, 150);
+  });
+  function closeSidebarPeek() {
+    clearTimeout(sidebarTimer);
+    sidebarTimer = setTimeout(() => {
+      if (sidebarToggle?.matches(":hover") || sidebar?.matches(":hover") || sidebar?.contains(document.activeElement)) return;
+      sidebarPeek = false; applyShellPanels();
+    }, 250);
+  }
+  sidebarToggle?.addEventListener("pointerleave", closeSidebarPeek);
+  sidebar?.addEventListener("pointerenter", () => clearTimeout(sidebarTimer));
+  sidebar?.addEventListener("pointerleave", closeSidebarPeek);
+  sidebar?.addEventListener("focusout", closeSidebarPeek);
+  window.addEventListener("console-session-reset", () => { sidebarPeek = false; applyShellPanels(); });
 
   auxToggle?.addEventListener("click", () => setAuxCollapsed(!auxCollapsed));
   auxClose?.addEventListener("click", () => setAuxCollapsed(true));
@@ -155,6 +178,7 @@
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
+    if (sidebarPeek) { sidebarPeek = false; applyShellPanels(); sidebarToggle?.focus(); return; }
     if (narrowScreen.matches && !sidebarCollapsed) {
       sidebarCollapsed = true;
       applyShellPanels();

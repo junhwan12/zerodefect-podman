@@ -96,6 +96,7 @@
   }
   async function selectLot(id) {
     const current = ++detailEpoch;
+    window.dispatchEvent(new CustomEvent("lot-detail-selected", {detail:null}));
     $("lot-detail").hidden = true; selected = null; page = 1; eventsBefore = null;
     try {
       const lot = await api(`/lots/${id}`);
@@ -106,11 +107,14 @@
       $("lot-progress").value = lot.progress_percent;
       $("lot-use").disabled = lot.state !== "OPEN" || lot.shipment === "RELEASED";
       $("lot-members").textContent = "배정: " + lot.members.map(m => `${m.account_name} (${m.role}${m.active ? "" : " · 비활성"})`).join(", ");
+      $("lot-line-form").hidden = !lot.can_manage || lot.shipment === "RELEASED";
+      $("lot-line-change").value = lot.line_id || "";
       $("lot-member-form").hidden = !lot.can_manage;
       $("lot-state-form").hidden = !lot.can_manage || lot.shipment === "RELEASED";
       $("lot-events-panel").hidden = !lot.can_manage;
       $("lot-events").replaceChildren();
       $("lot-detail").hidden = false;
+      window.dispatchEvent(new CustomEvent("lot-detail-selected", {detail:lot}));
       await Promise.all([loadInspections(current), loadEvents(false, current)]);
     } catch (error) { if (current === detailEpoch) feedback(error.message, true); }
   }
@@ -134,9 +138,17 @@
   $("lot-create").addEventListener("submit", event => {
     event.preventDefault(); const form = event.currentTarget;
     mutate(async () => {
-      const result = await api("/lots", json("POST", {code: form.elements.code.value.trim(), name: form.elements.name.value.trim(), target_count: Number(form.elements.target_count.value)}));
+      const result = await api("/lots", json("POST", {line_id: Number(form.elements.line_id.value)||null, code: form.elements.code.value.trim(), name: form.elements.name.value.trim(), target_count: Number(form.elements.target_count.value)}));
       form.reset(); return result;
     });
+  });
+  $("lot-line-form").addEventListener("submit", event => {
+    event.preventDefault();if(!selected)return;
+    const id=selected.id,revision=selected.revision,line_id=Number(event.currentTarget.elements.line_id.value)||null;
+    mutate(()=>api(`/lots/${id}/line`,json("PUT",{revision,line_id})));
+  });
+  window.addEventListener("lot-open-detail",event=>{
+    document.querySelector('[data-tab="lots"]').click();selectLot(event.detail.lotId);
   });
   $("lot-member-form").addEventListener("submit", event => {
     event.preventDefault(); if (!selected) return; const form = event.currentTarget;

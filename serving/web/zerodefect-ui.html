@@ -59,9 +59,9 @@
       </button><button aria-pressed="false" data-tab="history" type="button" title="검사 이력" aria-label="검사 이력">
         <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v15H4zM8 2v6M16 2v6M4 10h16M8 14h4M8 17h7"/></svg>
         <span class="nav-text">검사 이력</span>
-      </button><button type="button" data-tab="lots" aria-pressed="false" aria-label="Lot 관리" title="Lot 관리"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 6 9-4 9 4v12l-9 4-9-4zM3 6l9 4 9-4M12 10v12"/></svg><span class="nav-text">Lot 관리</span></button></section><section class="console-nav-group" aria-label="운영"><div class="sidebar-section-label">운영</div><button aria-pressed="false" data-tab="workspaces" hidden type="button" title="작업장" aria-label="작업장">
+      </button><button type="button" data-tab="lots" aria-pressed="false" aria-label="Lot 관리" title="Lot 관리"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 6 9-4 9 4v12l-9 4-9-4zM3 6l9 4 9-4M12 10v12"/></svg><span class="nav-text">Lot 관리</span></button></section><section class="console-nav-group" aria-label="운영"><div class="sidebar-section-label">운영</div><button type="button" data-tab="lines" aria-pressed="false" title="작업장 · 생산 라인" aria-label="작업장 · 생산 라인"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 21V9l6 3V6l6 3V3h6v18zM6 17h2M11 17h2M16 17h2"/></svg><span class="nav-text">작업장 · 생산 라인</span></button><button aria-pressed="false" data-tab="workspaces" hidden type="button" title="인프라 상태" aria-label="인프라 상태">
         <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/></svg>
-        <span class="nav-text">작업장</span>
+        <span class="nav-text">인프라 상태</span>
       </button><button aria-pressed="false" data-tab="monitor" hidden="" type="button" title="모니터링" aria-label="모니터링">
         <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 16l4-5 4 3 6-8"/></svg>
         <span class="nav-text">모니터링</span>
@@ -409,6 +409,7 @@
         <h3>Lot 생성</h3><div class="lot-form-grid">
           <div><label for="lot-code">Lot 코드</label><input id="lot-code" name="code" maxlength="80" required></div>
           <div><label for="lot-name">생산 단위 이름</label><input id="lot-name" name="name" maxlength="160" required></div>
+          <div><label for="lot-line">생산 라인</label><select id="lot-line" name="line_id"><option value="">미지정</option></select></div>
           <div><label for="lot-target">목표 검사 건수</label><input id="lot-target" name="target_count" type="number" min="1" max="100000000" step="1" required></div>
           <button type="submit">생성</button>
         </div>
@@ -421,6 +422,7 @@
         <progress id="lot-progress" max="100" value="0" aria-label="Lot 확정 검사 진행률"></progress>
         <div class="row"><button type="button" id="lot-use" class="secondary">이 Lot으로 검사</button><button type="button" id="lot-history" class="secondary">검사 이력에서 보기</button><button type="button" id="lot-chat" class="secondary">현장 소통 열기</button></div>
         <p id="lot-members" class="hint"></p>
+        <form id="lot-line-form" hidden><label for="lot-line-change">생산 라인 변경</label><select id="lot-line-change" name="line_id"><option value="">미지정</option></select><button type="submit">라인 연결 저장</button></form>
         <form id="lot-member-form" hidden><h4>사용자 배정</h4><div class="lot-form-grid">
           <div><label for="lot-member-email">기존 계정 이메일</label><input id="lot-member-email" name="email" type="email" maxlength="254" required></div>
           <div><label for="lot-member-role">Lot 역할</label><select id="lot-member-role" name="role"><option value="OPERATOR">작업자</option><option value="MANAGER">Lot 관리자</option></select></div>
@@ -435,6 +437,18 @@
         <div class="row"><button type="button" id="lot-inspections-prev" class="secondary">이전 기록</button><button type="button" id="lot-inspections-next" class="secondary">다음 기록</button></div>
         <div id="lot-events-panel" hidden><h4>관리 · 출하 이력</h4><ul id="lot-events"></ul><button type="button" id="lot-events-more" class="secondary" hidden>이전 이력 더 보기</button></div>
       </section>
+    </section>
+
+
+    <section id="panel-lines" hidden aria-labelledby="lines-title">
+      <div class="workspace-header"><div><h2 id="lines-title">작업장 · 생산 라인</h2><p class="hint">버튼 선택 없이 모든 접근 가능한 라인을 표시합니다. 합계는 현재 계정의 배정·소유 Lot 기준입니다.</p></div><button id="lines-refresh" class="secondary" type="button">새로고침</button></div>
+      <p id="lines-status" role="status"></p>
+      <form id="line-create" class="card" hidden><h3>생산 라인 등록</h3>
+        <div class="lot-form-grid"><div><label for="line-organization">관리 조직</label><select id="line-organization" name="organization_id"><option value="">개인 작업장 조직</option></select></div>
+        <div><label for="line-code">라인 코드</label><input id="line-code" name="code" maxlength="64" required></div><div><label for="line-name">라인 이름</label><input id="line-name" name="name" maxlength="160" required></div></div>
+        <label id="line-bootstrap-label" hidden><input type="checkbox" name="create_personal_organization">개인 작업장 조직이 없으면 생성하고 나를 조직 관리자로 배정</label><button type="submit">라인 등록</button>
+      </form>
+      <div id="lines-overview"></div><p class="hint">기존 미지정 Lot은 Lot 관리에서 라인을 연결하세요. 라인 집계는 제품 수량이 아닌 검사 건수입니다.</p>
     </section>
 
     <!-- 작업자 초대 -->
@@ -454,8 +468,8 @@
     <section class="card" hidden id="panel-workspaces" aria-labelledby="workspace-title">
       <div class="workspace-header">
         <div>
-          <h2 id="workspace-title">작업장</h2>
-          <p class="hint">등록된 작업장의 현재 Kubernetes 자원 상태를 표 형태로 조회합니다.</p>
+          <h2 id="workspace-title">인프라 상태</h2>
+          <p class="hint">등록된 Kubernetes namespace를 자동 조회합니다. 생산 라인과 다른 인프라 범위입니다.</p>
         </div>
         <button type="button" id="workspace-refresh" class="secondary">새로고침</button>
       </div>
@@ -463,7 +477,7 @@
         <span id="workspace-connection" class="ws-pill">미조회</span>
         <span id="workspace-updated" class="hint">최근 성공 조회 없음</span>
       </div>
-      <div id="workspace-list" class="workspace-selector" aria-label="작업장 목록"></div>
+      <div id="workspace-list" class="workspace-selector" hidden aria-label="작업장 목록"></div>
       <p id="workspace-status" role="status"></p>
       <div class="workspace-data-layout">
         <div id="workspace-resources"></div>
@@ -476,6 +490,10 @@
     </section>
   </div>
 
+  <div id="aux-dock-rail" class="aux-dock-rail" aria-label="보조 패널 빠른 열기">
+    <button type="button" data-dock-tab="ai" aria-controls="aux-panel-ai" aria-expanded="false" title="마우스를 올리면 AI 보조 열기 · 클릭하면 고정">AI 보조</button>
+    <button type="button" data-dock-tab="field" aria-controls="aux-panel-field" aria-expanded="false" title="마우스를 올리면 현장 소통 열기 · 클릭하면 고정">현장 소통</button>
+  </div>
   <!-- 우측 보조 패널 슬롯 -->
   <aside id="console-aux-panel" class="console-aux-panel" aria-label="콘솔 보조 패널">
     <div class="aux-header">
@@ -488,8 +506,12 @@
     </div>
     <div id="aux-panel-ai" role="tabpanel" aria-labelledby="aux-tab-ai">
     <section class="aux-card aux-ai-notice">
-      <h3>AI 보조 · 구현 예정</h3>
-      <p class="hint">검사 결과 설명과 운영 질의 기능을 연결할 공간입니다. 현재 LLM 요청은 실행하지 않습니다.</p>
+      <h3>AI 응답</h3><p class="hint">권한 있는 Lot·검사 기록의 텍스트를 설명합니다. 이미지 재판정·출하 승인·명령 실행은 하지 않습니다.</p>
+      <label for="ai-lot">참고 Lot (선택)</label><select id="ai-lot"><option value="">현재 화면의 일반 설명</option></select>
+      <label for="ai-request">검사 요청 ID (선택)</label><input id="ai-request" maxlength="36">
+      <div id="ai-messages" aria-label="AI 대화"></div>
+      <form id="ai-chat-form"><label for="ai-question">질문</label><textarea id="ai-question" maxlength="1500" required></textarea><button type="submit" id="ai-send">질문 전송</button></form>
+      <button type="button" id="ai-clear" class="secondary">대화 지우기</button><p id="ai-status" role="status"></p>
     </section>
     <section class="aux-card">
       <h3>현재 활성 화면</h3>
@@ -580,7 +602,10 @@
 <script src="./assets/zerodefect-ui/inspection.js"></script>
 <script src="./assets/zerodefect-ui/lot.js"></script>
 <script src="./assets/zerodefect-ui/communication.js"></script>
+<script src="./assets/zerodefect-ui/production-lines.js"></script>
+<script src="./assets/zerodefect-ui/ai-assistant.js"></script>
 <script src="./assets/zerodefect-ui/session.js"></script>
 <script src="./assets/zerodefect-ui/text-size.js"></script>
+<script src="./assets/zerodefect-ui/folder-ingestion.js"></script>
 </body>
 </html>

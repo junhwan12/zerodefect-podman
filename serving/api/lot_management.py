@@ -109,6 +109,7 @@ def lock_review_lot(conn, request_id, user_id):
 
 
 class LotCreate(BaseModel):
+    line_id: int | None = Field(default=None, ge=1)
     code: str = Field(min_length=1, max_length=80)
     name: str = Field(min_length=1, max_length=160)
     target_count: int = Field(strict=True, ge=1, le=100000000)
@@ -165,7 +166,7 @@ def install_lot_routes(app, db, get_current_user):
     @app.middleware("http")
     async def no_cache_lots(request, call_next):
         response = await call_next(request)
-        if request.url.path == "/lots" or request.url.path.startswith("/lots/"):
+        if request.url.path == "/lots" or request.url.path.startswith("/lots/") or request.url.path.startswith("/production-lines") or request.url.path.startswith("/assistant/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -198,9 +199,12 @@ def install_lot_routes(app, db, get_current_user):
                 account = one(conn, "SELECT role FROM users WHERE id=%s FOR SHARE", (user[0],))
                 if not account or account["role"] != "admin":
                     raise HTTPException(403, "Lot 생성은 검사 관리자만 가능합니다.")
+                if payload.line_id is not None:
+                    from production_line_console import require_line_manager
+                    require_line_manager(conn,payload.line_id,user[0])
                 lot_id = uuid4()
-                conn.execute("INSERT INTO production_lots(id,code,name,target_count,owner_id) VALUES(%s,%s,%s,%s,%s)",
-                             (lot_id,payload.code.strip(),payload.name.strip(),payload.target_count,user[0]))
+                conn.execute("INSERT INTO production_lots(id,code,name,target_count,owner_id,line_id) VALUES(%s,%s,%s,%s,%s,%s)",
+                             (lot_id,payload.code.strip(),payload.name.strip(),payload.target_count,user[0],payload.line_id))
                 conn.execute("INSERT INTO lot_memberships(lot_id,user_id,role) VALUES(%s,%s,'MANAGER')",(lot_id,user[0]))
                 event(conn,lot_id,user[0],"CREATE",target_count=payload.target_count)
                 return describe_lot(conn,require_lot(conn,lot_id,user[0]))

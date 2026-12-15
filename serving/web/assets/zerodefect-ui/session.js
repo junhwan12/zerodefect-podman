@@ -13,6 +13,7 @@
   let workspaceGeneration = 0;
 
   const tabDescriptions = {
+    lines: {title: "작업장 · 생산 라인", hint: "등록된 라인의 Lot과 검사 집계를 한 화면에 표시합니다."},
     lots: {title: "Lot 관리", hint: "배정된 생산 Lot의 검사 건수·진행 상태·출하 판정을 관리합니다."},
     inspect: {
       title: "이미지 검사",
@@ -35,7 +36,7 @@
       hint: "신규 작업자 계정을 등록할 수 있는 일회용 초대 링크를 발급합니다.",
     },
     workspaces: {
-      title: "작업장",
+      title: "인프라 상태",
       hint: "작업장별 Kubernetes 배포(Deployment), Pod, Service, PVC 상태를 표로 점검합니다.",
     },
   };
@@ -49,7 +50,7 @@
       hintEl.textContent = info.hint;
     }
     if (info) {
-      const groups = {inspect: "품질 검사", history: "품질 검사", lots: "품질 검사", monitor: "운영", training: "운영", workspaces: "운영", invite: "관리"};
+      const groups = {inspect: "품질 검사", history: "품질 검사", lots: "품질 검사", lines: "운영", monitor: "운영", training: "운영", workspaces: "운영", invite: "관리"};
       document.getElementById("console-page-title").textContent = info.title;
       document.getElementById("console-breadcrumb").textContent = `${groups[name]} / ${info.title}`;
       document.getElementById("console-page-note").textContent = name === "workspaces" ? "읽기 전용 · 현재 조회값" : info.title;
@@ -133,7 +134,7 @@
     fields.hidden = false;
   }
 
-  function buildWorkspaceResourceTable(key, title, items) {
+  function buildWorkspaceResourceTable(key, title, items, workspace = null) {
     const group = document.createElement("section");
     group.className = "workspace-resource-group";
     const header = document.createElement("div");
@@ -172,7 +173,7 @@
       button.textContent = row.name;
       button.setAttribute("aria-pressed", "false");
       button.setAttribute("aria-controls", "workspace-detail-fields");
-      button.addEventListener("click", () => selectWorkspaceResource(button, key, title, row));
+      button.addEventListener("click", () => { if(workspace) selectedWorkspace=workspace; selectWorkspaceResource(button, key, title, row); });
       tr.insertCell().append(button);
       const summary = workspaceSummary(key, row);
       const badge = document.createElement("span");
@@ -219,87 +220,57 @@
     }
   }
 
-  async function loadWorkspaceStatus(item) {
-    if (!currentPlatformAdmin) return;
-    workspaceRequest?.abort();
-    const controller = new AbortController();
-    workspaceRequest = controller;
-    const generation = ++workspaceGeneration;
-    selectedWorkspace = item;
-    const resources = document.getElementById("workspace-resources");
-    resources.replaceChildren();
-    clearWorkspaceDetail();
-    setWorkspaceConnection("조회 중");
-    document.getElementById("workspace-status").textContent = `${item.id} 상태 조회 중…`;
-    if (lastWorkspaceUpdate) {
-      document.getElementById("workspace-updated").textContent = `마지막 성공 ${lastWorkspaceUpdate} · 갱신 중`;
-    }
-    for (const chip of document.querySelectorAll(".workspace-chip")) {
-      chip.setAttribute("aria-pressed", String(chip.dataset.workspaceId === item.id));
-    }
-    try {
-      const result = await fetchWorkspaceData(
-        `/api/admin/workspaces/${encodeURIComponent(item.id)}/status`, controller);
-      if (generation !== workspaceGeneration) return;
-      for (const key of ["deployments", "pods", "services", "persistentvolumeclaims"]) {
-        if (!Array.isArray(result.resources?.[key])) throw new Error("자원 응답 형식을 확인하세요.");
-      }
-      selectedWorkspace = {id: result.id, namespace: result.namespace};
-      for (const [key, title] of [
-        ["deployments", "Deployment"], ["pods", "Pod"],
-        ["services", "Service"], ["persistentvolumeclaims", "PVC"],
-      ]) resources.append(buildWorkspaceResourceTable(key, title, result.resources[key]));
-      lastWorkspaceUpdate = new Date().toLocaleString("ko-KR", {timeZone: "Asia/Seoul"});
-      document.getElementById("workspace-updated").textContent = `조회 완료 ${lastWorkspaceUpdate} (KST)`;
-      document.getElementById("workspace-status").textContent = `${result.id} · namespace ${result.namespace}`;
-      setWorkspaceConnection("조회 성공", "ok");
-    } catch (error) {
-      if (generation !== workspaceGeneration) return;
-      resources.replaceChildren();
-      clearWorkspaceDetail();
-      workspaceError(error, controller);
-    }
-  }
-
   async function loadWorkspaces() {
     resetWorkspaces();
     if (!currentPlatformAdmin) return;
     const generation = workspaceGeneration;
-    const controller = new AbortController();
-    workspaceRequest = controller;
-    const status = document.getElementById("workspace-status");
-    const list = document.getElementById("workspace-list");
-    setWorkspaceConnection("목록 조회 중");
-    status.textContent = "작업장을 불러오는 중…";
+    const controller = new AbortController();workspaceRequest=controller;
+    const target=document.getElementById("workspace-resources");
+    const status=document.getElementById("workspace-status");
+    setWorkspaceConnection("인프라 자동 조회 중");
     try {
-      const data = await fetchWorkspaceData("/api/admin/workspaces", controller);
-      if (generation !== workspaceGeneration) return;
-      if (!Array.isArray(data.items) || data.items.some(item =>
-        typeof item.id !== "string" || typeof item.namespace !== "string")) {
-        throw new Error("작업장 목록 형식 오류");
+      const list=await fetchWorkspaceData("/api/admin/workspaces",controller);
+      if(generation!==workspaceGeneration)return;
+      if(!Array.isArray(list.items))throw new Error("인프라 목록 형식 오류");
+      const queue=list.items.map(item=>{
+        const card=document.createElement("section");card.className="infrastructure-card";
+        const heading=document.createElement("h3");heading.textContent=`${item.id} · ${item.namespace}`;
+        const feedback=document.createElement("p");feedback.setAttribute("role","status");feedback.textContent="조회 대기";
+        const content=document.createElement("div");card.append(heading,feedback,content);target.append(card);
+        return {item,feedback,content};
+      });
+      let failed=0,complete=0;
+      async function worker(){
+        while(queue.length && generation===workspaceGeneration){
+          const {item,feedback,content}=queue.shift();feedback.textContent="Kubernetes 조회 중…";
+          // Each target gets its own request deadline; cancel all on session/tab reset.
+          try {
+            const response=await fetch(`/api/admin/workspaces/${encodeURIComponent(item.id)}/status`,{
+              cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(45000)])});
+            if(generation!==workspaceGeneration)return;
+            if(response.status===401){window.dispatchEvent(new Event("inspection-session-expired"));return;}
+            if(!response.ok)throw new Error(response.status===504 ? "연결 시간 초과 (HTTP 504) · DEV에서 Kubernetes API 경로 확인 필요" : `조회 실패 (HTTP ${response.status})`);
+            const data=await response.json();
+            if(generation!==workspaceGeneration)return;
+            for(const [key,title]of[["deployments","Deployment"],["pods","Pod"],["services","Service"],["persistentvolumeclaims","PVC"]]){
+              if(!Array.isArray(data.resources?.[key]))throw new Error("자원 응답 형식 오류");
+              content.append(buildWorkspaceResourceTable(key,title,data.resources[key],item));
+            }
+            feedback.textContent="조회 완료 · "+new Date().toLocaleTimeString("ko-KR");
+          }catch(error){
+            if(generation!==workspaceGeneration)return;
+            failed++;content.replaceChildren();feedback.textContent=error.name==="TimeoutError" ? "연결 시간 초과 · 경로를 확인하세요." : error.message;feedback.classList.add("error");
+          }finally{complete++;}
+        }
       }
-      for (const item of data.items) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "workspace-chip";
-        button.dataset.workspaceId = item.id;
-        button.setAttribute("aria-pressed", "false");
-        button.textContent = item.id;
-        button.addEventListener("click", () => loadWorkspaceStatus(item));
-        list.append(button);
-      }
-      setWorkspaceConnection(data.items.length ? "작업장 선택 대기" : "등록된 작업장 없음");
-      status.textContent = data.items.length ? "작업장을 선택하세요." : "서버에 등록된 작업장이 없습니다.";
-    } catch (error) {
-      if (generation !== workspaceGeneration) return;
-      workspaceError(error, controller);
-    }
+      await Promise.all([worker(),worker()]);
+      if(generation!==workspaceGeneration)return;
+      status.textContent=complete ? `전체 ${complete}개 · 성공 ${complete-failed} · 실패 ${failed}` : "등록된 인프라가 없습니다.";
+      setWorkspaceConnection(failed ? "일부 인프라 조회 실패" : complete ? "전체 조회 완료" : "미등록",failed?"error":"");
+      document.getElementById("workspace-updated").textContent="조회 시각 "+new Date().toLocaleString("ko-KR");
+    }catch(error){if(generation===workspaceGeneration)workspaceError(error,controller);}
   }
-
-  document.getElementById("workspace-refresh").addEventListener("click", () => {
-    if (selectedWorkspace) loadWorkspaceStatus(selectedWorkspace);
-    else loadWorkspaces();
-  });
+  document.getElementById("workspace-refresh").addEventListener("click",loadWorkspaces);
 
   const tabs = [...document.querySelectorAll("[data-tab]")];
   const monitoringViews = document.getElementById("monitoring-views");
@@ -312,7 +283,7 @@
 
   function canOpenTab(name) {
     if (name === "workspaces") return currentPlatformAdmin;
-    if (name === "inspect" || name === "history" || name === "lots") return true;
+    if (name === "inspect" || name === "history" || name === "lots" || name === "lines") return true;
     if (name === "monitor") return currentRole === "worker" || currentRole === "admin";
     return currentRole === "admin";
   }

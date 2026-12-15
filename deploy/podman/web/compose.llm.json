@@ -1,0 +1,1 @@
+{"services":{"web":{"volumes":["${PROJECT_ROOT:?프로젝트 경로 필요}/containers/web/default.conf.template:/etc/nginx/templates/default.conf.template:ro,z"]}}}

@@ -163,7 +163,16 @@ async def lifespan(app: FastAPI):
     # API를 먼저 시작하고 탐지·분류 모델은 순서대로 준비한다.
     loading_task = asyncio.create_task(load_in_background(app))
 
-    yield
+    from folder_ingestion import run_folder_worker
+    folder_task = asyncio.create_task(run_folder_worker(app, db, perform_prediction))
+    try:
+        yield
+    finally:
+        folder_task.cancel()
+        try:
+            await folder_task
+        except asyncio.CancelledError:
+            pass
 
     loading_task.cancel()
     if app.state.registry_load_task is not None:
@@ -228,6 +237,11 @@ install_workspace_routes(app, db, get_current_user, require_platform)
 
 from lot_management import install_lot_routes, require_lot, persist_lot_prediction
 install_lot_routes(app, db, get_current_user)
+
+from production_line_console import install_line_routes
+install_line_routes(app, db, get_current_user)
+from ai_assistant import install_ai_routes
+install_ai_routes(app, db, get_current_user, require_platform)
 
 
 class TrainingJobPayload(BaseModel):
@@ -822,8 +836,11 @@ async def perform_prediction(
         if not db.ENABLED:
             raise HTTPException(503, "Lot 검사는 DB 연결이 필요합니다.")
         def check_lot():
-            with db.connect_db() as conn:
-                require_lot(conn, lot_id, user_id, writable=True)
+            if automation_conn is not None:
+                require_lot(automation_conn, lot_id, user_id, writable=True)
+            else:
+                with db.connect_db() as conn:
+                    require_lot(conn, lot_id, user_id, writable=True)
         await run_in_threadpool(check_lot)
 
     registry_pair = app.state.registry_models.get(model_choice)
@@ -898,7 +915,19 @@ async def perform_prediction(
 
     if lot_id is not None:
         record["lot_id"] = str(lot_id)
-        await run_in_threadpool(persist_lot_prediction, db, record, review_required)
+        if automation_conn is not None:
+            def persist_folder_result():
+                require_lot(automation_conn, lot_id, user_id, writable=True)
+                if review_required:
+                    from psycopg.types.json import Jsonb
+                    automation_conn.execute(
+                        "INSERT INTO inference_review_queue(request_id,user_id,payload,lot_id) VALUES(%s,%s,%s,%s)",
+                        (record["id"], user_id, Jsonb(record), lot_id))
+                else:
+                    db.insert_inference(automation_conn, record)
+            await run_in_threadpool(persist_folder_result)
+        else:
+            await run_in_threadpool(persist_lot_prediction, db, record, review_required)
         response["lot_id"] = str(lot_id)
     elif automation_conn is not None:
         await run_in_threadpool(db.persist_automatic_inference, automation_conn, record, review_required)
@@ -930,3 +959,6 @@ async def predict(
 
 from automation import install_automation_routes
 install_automation_routes(app, db, perform_prediction, MAX_FILE_SIZE)
+
+from folder_ingestion import install_folder_routes
+install_folder_routes(app, db, get_current_user)

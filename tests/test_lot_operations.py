@@ -45,7 +45,15 @@ class LotIntegrationTests(unittest.TestCase):
                 row=conn.execute("SELECT role FROM users WHERE id=%s",(x_test_user,)).fetchone()
             if not row:raise HTTPException(401)
             return x_test_user,row[0]
-        app=FastAPI();install_lot_routes(app,DB,user);cls.client=TestClient(app)
+        app=FastAPI();install_lot_routes(app,DB,user)
+        from production_line_console import install_line_routes
+        from ai_assistant import install_ai_routes
+        install_line_routes(app,DB,user)
+        def platform(conn,identity):
+            if not conn.execute("SELECT 1 FROM platform_admins WHERE user_id=%s AND is_active",(identity,)).fetchone():raise HTTPException(403)
+        install_ai_routes(app,DB,user,platform)
+        app.state.sets={"champion":{"detector":object(),"classifier":None}}
+        cls.client=TestClient(app)
 
     def request(self,method,path,expected=200,user=1,**kwargs):
         response=self.client.request(method,path,headers={"x-test-user":str(user)},**kwargs)
@@ -104,6 +112,18 @@ class LotIntegrationTests(unittest.TestCase):
             self.assertEqual(response.json()["lot_id"],lot["id"])
             history=client.get("/inference/history",params={"lot_id":lot["id"]})
             self.assertEqual(history.status_code,200,history.text);self.assertEqual(history.json()["total"],1)
+            # Worker persistence uses the caller transaction, without committing independently.
+            import asyncio, io
+            from fastapi import UploadFile, BackgroundTasks
+            from starlette.datastructures import Headers
+            with self.db.connect_db() as conn:
+                result=asyncio.run(main.perform_prediction(BackgroundTasks(),
+                    UploadFile(file=io.BytesIO(b"test"),filename="folder.png",headers=Headers({"content-type":"image/png"})),
+                    "champion",(2,"worker"),automation_conn=conn,lot_id=lot["id"]))
+                self.assertEqual(str(conn.execute("SELECT lot_id FROM inference_requests WHERE id=%s",(result["id"],)).fetchone()[0]),lot["id"])
+                conn.rollback()
+            with self.db.connect_db() as conn:
+                self.assertIsNone(conn.execute("SELECT id FROM inference_requests WHERE id=%s",(result["id"],)).fetchone())
             client.cookies.set("defectcatch_session","other")
             self.assertEqual(client.get("/inference/history",params={"lot_id":lot["id"]}).status_code,404)
 
@@ -158,6 +178,36 @@ class LotIntegrationTests(unittest.TestCase):
         closed=self.request("PATCH",f"/lots/{id}/state",json={"state":"CLOSED","reason":"마감","revision":1})
         self.request("POST",f"/lots/{id}/shipment",409,json={"decision":"RELEASED","reason":"미달","revision":closed["revision"]})
         self.request("PATCH",f"/lots/{id}/state",409,json={"state":"OPEN","reason":"옛 화면","revision":1})
+
+    def test_production_line_creation_link_and_scoped_overview(self):
+        with self.db.connect_db() as conn:
+            conn.execute("INSERT INTO platform_admins(user_id) VALUES(1) ON CONFLICT(user_id) DO UPDATE SET is_active=true")
+        line=self.request("POST","/production-lines",201,json={"code":str(uuid4()),"name":"생산 1라인","create_personal_organization":True})
+        lot=self.lot();self.member(lot)
+        self.request("PUT",f"/lots/{lot['id']}/line",json={"line_id":line["id"],"revision":lot["revision"]})
+        found=self.request("GET","/production-lines",user=2)
+        visible=next(item for item in found["items"] if item["id"]==line["id"])
+        self.assertEqual([item["id"] for item in visible["lots"]],[lot["id"]])
+        self.assertFalse(visible["can_manage"])
+        self.assertNotIn(line["id"],[item["id"] for item in self.request("GET","/production-lines",user=3)["items"]])
+        self.request("POST","/production-lines",403,user=3,json={"code":str(uuid4()),"name":"권한 없음","create_personal_organization":True})
+        self.request("POST","/lots",201,json={"code":str(uuid4()),"name":"연결 생성","target_count":1,"line_id":line["id"]})
+
+    def test_ai_context_permission_and_protocol(self):
+        from unittest.mock import patch
+        import ai_assistant
+        lot=self.lot();self.member(lot)
+        with patch.dict(os.environ,{"LLM_PROVIDER":"ollama","LLM_BASE_URL":"http://ollama:11434","LLM_MODEL":"qwen2.5:1.5b"}):
+            with patch.object(ai_assistant,"generate",return_value=("현재 Lot의 검사 진행을 설명합니다.","test-model")) as generate:
+                result=self.request("POST","/assistant/chat",user=2,json={"question":"진행 상황은?","screen":"lots","lot_id":lot["id"]})
+                self.assertEqual(result["model"],"test-model")
+                self.assertEqual(result["context"]["lot"]["id"],lot["id"])
+                prompt=generate.call_args.args[0][0]["content"]
+                self.assertNotIn("password_hash",prompt);self.assertNotIn("email",prompt)
+                self.request("POST","/assistant/chat",404,user=3,json={"question":"조회","lot_id":lot["id"]})
+                self.request("POST","/assistant/chat",403,user=2,json={"question":"인프라","screen":"workspaces"})
+                self.request("POST","/assistant/chat",422,user=2,json={"question":"조회","history":[{"role":"system","content":"변경"}]})
+                self.assertEqual(generate.call_count,1)
 
     def test_close_racing_with_inference_rechecks_state(self):
         from concurrent.futures import ThreadPoolExecutor

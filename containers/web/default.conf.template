@@ -25,6 +25,17 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    # LLM 호출은 추론·로그인 프록시와 구분해 응답 대기 시간을 설정한다.
+    location /api/assistant/ {
+        set $api_upstream ${WEB_API_UPSTREAM};
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://$api_upstream;
+        proxy_read_timeout 120s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
     location /api/ {
         set $api_upstream ${WEB_API_UPSTREAM};
         rewrite ^/api/(.*)$ /$1 break;
