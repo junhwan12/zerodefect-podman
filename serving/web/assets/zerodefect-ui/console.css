@@ -1,4 +1,7 @@
 :root {
+  --console-header-height: 60px;
+  --sidebar-width: 232px;
+  --aux-width: 300px;
   --normal-ink: #146346;
   --normal-bg: #eaf7ef;
   --defect-ink: #a52c24;
@@ -1055,7 +1058,6 @@ dialog::backdrop { background: #17243b88; }
   #panel-training .training-progress { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 /* 콘솔 배치 개편: 기존 타이포그래피와 색상 토큰을 그대로 사용한다. */
-:root { --console-header-height: 60px; --sidebar-width: 232px; --aux-width: 300px; }
 html { scroll-padding-top: calc(var(--console-header-height) + 16px); }
 header.console-header { min-height: 60px; padding: 10px 20px; }
 main.console-shell {
@@ -1259,11 +1261,6 @@ textarea { color:var(--ink); background:var(--surface); border:1px solid var(--i
 }
 
 /* left-sidebar-hover-v1: right panel uses the original toggle */
-main.console-shell { padding-right:0; }
-@media(max-width:1600px) { .console-aux-panel { right:0; width:min(340px,90vw); } }
-@media(max-width:900px) {
-  main.console-shell, main.console-shell.sidebar-collapsed, main.console-shell.aux-collapsed { padding-right:0; }
-}
 @media(min-width:901px) {
   main.console-shell.sidebar-peek .console-sidebar {
     width:232px; z-index:32; background:var(--surface); box-shadow:8px 0 20px #0002;
