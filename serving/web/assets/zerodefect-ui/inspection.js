@@ -1499,6 +1499,11 @@ function formatInspectionBox(box) {
   syncControls();
   renderViewer();
   window.addEventListener("console-session-reset", () => {
+    if (running) {
+      pauseRequested = true;
+      syncControls();
+    }
+
     modelSessionActive = false;
 
     clearInterval(modelRefreshTimer);

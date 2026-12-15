@@ -286,6 +286,103 @@ try:
         print("PASS: Cross-account data isolation")
         print("PASS: Fresh page context after account switch")
 
+        # Test session expiration while prediction is pending.
+        page.locator("#files").set_input_files([
+            {
+                "name": name,
+                "mimeType": "image/png",
+                "buffer": bytes(image)
+            }
+            for name in ("delayed-a.png", "delayed-b.png")
+        ])
+
+        expect(images).to_have_count(2)
+
+        for role in ("detector", "classifier"):
+            page.locator(f"#{role}-dropdown summary").click()
+            page.locator(
+                f"#{role}-options input[type=radio]"
+            ).first.check()
+
+        delayed_requests = []
+        held_routes = []
+
+        result = {
+            "is_anomaly": False,
+            "prediction": "normal",
+            "anomaly_score": 0.01,
+            "threshold": 0.5,
+            "review_required": False,
+            "boxes": []
+        }
+
+        def delayed_prediction(route):
+            delayed_requests.append(route.request.method)
+
+            if len(delayed_requests) == 1:
+                held_routes.append(route)
+            else:
+                route.fulfill(json=result)
+
+        page.route("**/api/predict", delayed_prediction)
+
+        with page.expect_request("**/api/predict"):
+            page.locator("#inspect-button").click()
+
+        expire(page)
+
+        assert len(held_routes) == 1
+        assert len(delayed_requests) == 1
+
+        print("PASS: Session expired during pending prediction")
+
+        held_routes.pop().fulfill(json=result)
+
+        expect(page.locator("#inspect-button")).not_to_have_text(
+            "검사 실행 중"
+        )
+
+        print(
+            "Prediction requests after expiration:",
+            len(delayed_requests)
+        )
+
+        assert len(delayed_requests) == 1, delayed_requests
+
+        print("PASS: No additional prediction after session reset")
+
+        login(page, 2)
+
+        normal = page.locator(
+            '#list .thumb[data-result="normal"]'
+        )
+
+        expect(images).to_have_count(2)
+        expect(normal).to_have_count(1)
+
+        resume = page.locator("#inspect-button")
+
+        expect(resume).to_have_text("검사 재개")
+        expect(resume).to_be_enabled()
+
+        assert len(delayed_requests) == 1
+
+        print("PASS: Pending prediction result preserved")
+
+        resume.click()
+
+        expect(normal).to_have_count(2)
+        expect(page.locator("#inspection-action")).to_be_hidden()
+
+        assert len(delayed_requests) == 2, delayed_requests
+
+        print("PASS: Remaining inspection resumed after login")
+        print("PASS: Delayed prediction did not cause duplicate request")
+
+
+        assert not errors, errors
+
+
         assert not errors, errors
 
         page.unroute_all(behavior="wait")
