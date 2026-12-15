@@ -3,6 +3,7 @@
   const api=(...args)=>window.LotConsole.api(...args);
   const labels={OPEN:"검사 중",CLOSED:"검사 마감",PENDING:"미판정",HOLD:"보류",REJECTED:"출하 불가",RELEASED:"출하 승인"};
   let epoch=0,sequence=0,user=null,lines=[];
+  let timer;
   const notice=(text,error=false)=>{$("lines-status").textContent=text;$("lines-status").classList.toggle("error",error);};
   function selectors(){
     for(const id of ["lot-line","lot-line-change"]){
@@ -69,8 +70,21 @@
   });
   $("lines-refresh").addEventListener('click',load);
   window.addEventListener('session-ready',event=>{user=event.detail;$("line-create").hidden=user?.role!=="admin";$("line-bootstrap-label").hidden=!user?.platform_admin;organizations();load();});
-  window.addEventListener('console-session-reset',()=>{epoch++;sequence++;user=null;lines=[];$("lines-overview").replaceChildren();$("line-create").reset();$("line-create").hidden=true;selectors();notice("");});
+  window.addEventListener('console-session-reset',()=>{
+    clearTimeout(timer);
+    timer=undefined;
+    epoch++;sequence++;user=null;lines=[];$("lines-overview").replaceChildren();$("line-create").reset();$("line-create").hidden=true;selectors();notice("");});
   window.addEventListener('console-tab-changed',event=>{if(event.detail.name==='lines')load();});
-  let timer;window.addEventListener('lot-inspection-saved',()=>{clearTimeout(timer);timer=setTimeout(load,600);});
+  window.addEventListener('lot-inspection-saved',()=>{
+    if(!user)return;
+    const current=epoch;
+
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      timer=undefined;
+      if(!user||current!==epoch)return;
+      load();
+    },600);
+  });
   window.addEventListener('lots-updated',()=>{if(user)load();});
 })();
