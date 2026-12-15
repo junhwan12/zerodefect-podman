@@ -22,7 +22,7 @@
         const hint=document.createElement('p');hint.textContent=`NFS 입력 루트 아래 폴더명: ${source.id}`;card.append(hint);
         if(lot.can_manage){
           const toggle=document.createElement('button');toggle.type='button';toggle.textContent=source.enabled?'수집 중지':'수집 재개';
-          toggle.onclick=()=>mutate(`/lots/${id}/folder-sources/${source.id}`,json({enabled:!source.enabled},'PATCH'));
+          toggle.onclick=()=>mutate(`/lots/${id}/folder-sources/${source.id}`,json('PATCH',{enabled:!source.enabled}));
           const retry=document.createElement('button');retry.type='button';retry.textContent='실패 건 다시 시도';retry.onclick=()=>mutate(`/lots/${id}/folder-sources/${source.id}/retry`,{method:'POST'});
           card.append(toggle,retry);
         }
