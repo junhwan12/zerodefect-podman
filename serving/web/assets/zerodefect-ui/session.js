@@ -9,6 +9,117 @@
       const submit = form.querySelector('button[type="submit"]');
 
       let currentRole = null;
+      let currentPlatformAdmin = false;
+      let workspaceGeneration = 0;
+
+      function resetWorkspaces() {
+        workspaceGeneration++;
+        document.getElementById("workspace-list").replaceChildren();
+        document.getElementById("workspace-resources").replaceChildren();
+        document.getElementById("workspace-status").textContent = "";
+      }
+
+      async function loadWorkspaces() {
+        resetWorkspaces();
+        if (!currentPlatformAdmin) return;
+        const generation = workspaceGeneration;
+        const status = document.getElementById("workspace-status");
+        const list = document.getElementById("workspace-list");
+        status.textContent = "작업장 목록 조회 중";
+
+        async function fetchData(path) {
+          const response = await fetch(path, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(45000),
+          });
+          if (response.status === 401) {
+            window.dispatchEvent(new Event("inspection-session-expired"));
+          }
+          if (!response.ok) {
+            throw new Error(
+              response.status === 403
+                ? "작업장 조회 권한이 없습니다."
+                : `작업장 조회 실패 (HTTP ${response.status})`
+            );
+          }
+          return response.json();
+        }
+
+        try {
+          const data = await fetchData("/api/admin/workspaces");
+          if (generation !== workspaceGeneration) return;
+          if (!Array.isArray(data.items)) throw new Error("작업장 목록 형식 오류");
+          status.textContent = data.items.length
+            ? "작업장을 선택하세요."
+            : "등록된 작업장이 없습니다.";
+
+          for (const item of data.items) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = item.id;
+            button.addEventListener("click", async () => {
+              const requestGeneration = ++workspaceGeneration;
+              const resources = document.getElementById("workspace-resources");
+              resources.replaceChildren();
+              status.textContent = "작업장 상태 조회 중";
+
+              try {
+                const result = await fetchData(
+                  `/api/admin/workspaces/${encodeURIComponent(item.id)}/status`
+                );
+                if (requestGeneration !== workspaceGeneration) return;
+
+                for (const [key, title] of [
+                  ["deployments", "배포"],
+                  ["pods", "Pod"],
+                  ["services", "서비스"],
+                  ["persistentvolumeclaims", "스토리지"],
+                ]) {
+                  const heading = document.createElement("h3");
+                  heading.textContent = title;
+                  const rows = document.createElement("ul");
+
+                  for (const row of result.resources[key]) {
+                    const entry = document.createElement("li");
+                    let detail = row.phase || row.type || "";
+
+                    if (key === "deployments") {
+                      detail = `준비 ${row.ready} / 희망 ${row.desired}`;
+                    } else if (key === "pods") {
+                      detail += ` · 준비 ${row.ready}/${row.containers} · 재시작 ${row.restarts}`;
+                    } else if (key === "persistentvolumeclaims") {
+                      detail += ` · 용량 ${row.capacity || "미확인"}`;
+                    }
+
+                    entry.textContent = `${row.name} · ${detail}`;
+                    rows.append(entry);
+                  }
+
+                  if (!rows.children.length) {
+                    const empty = document.createElement("li");
+                    empty.textContent = "자원 없음";
+                    rows.append(empty);
+                  }
+
+                  resources.append(heading, rows);
+                }
+
+                status.textContent =
+                  `${result.id} 조회 완료 · namespace ${result.namespace}`;
+              } catch (error) {
+                if (requestGeneration !== workspaceGeneration) return;
+                resources.replaceChildren();
+                status.textContent = error.message;
+              }
+            });
+            list.append(button);
+          }
+        } catch (error) {
+          if (generation !== workspaceGeneration) return;
+          status.textContent = error.message;
+        }
+      }
+
       const tabs = [...document.querySelectorAll("[data-tab]")];
       const monitoringViews = document.getElementById("monitoring-views");
       const monitorPanel = document.getElementById("panel-monitor");
@@ -19,6 +130,7 @@
       let selectedMonitorView = "worker";
 
       function canOpenTab(name) {
+        if (name === "workspaces") return currentPlatformAdmin;
         if (name === "inspect" || name === "history") return true;
         if (name === "monitor") return currentRole === "worker" || currentRole === "admin";
         return currentRole === "admin";
@@ -457,6 +569,8 @@
           document.getElementById(`panel-${button.dataset.tab}`).hidden = !active;
           button.setAttribute("aria-pressed", String(active));
         }
+        if (name === "workspaces") loadWorkspaces();
+        else resetWorkspaces();
         if (name === "monitor") showMonitorView(selectedMonitorView);
         training.setVisible(name === "training");
         if (name === "history" && currentRole === "admin") loadHistoryWorkers();
@@ -468,6 +582,10 @@
         showTab("inspect");
       });
       async function refreshSession() {
+        currentPlatformAdmin = false;
+        resetWorkspaces();
+        document.querySelector('[data-tab="workspaces"]').hidden = true;
+        document.getElementById("panel-workspaces").hidden = true;
         const response = await fetch("/api/auth/me");
         if (response.ok) {
           const user = await response.json();
@@ -478,6 +596,7 @@
           document.getElementById("logout-button").hidden = false;
           const roleChanged = currentRole !== user.role;
           currentRole = user.role;
+          currentPlatformAdmin = user.platform_admin === true;
           if (roleChanged) {
             resetHistory();
             training.reset();

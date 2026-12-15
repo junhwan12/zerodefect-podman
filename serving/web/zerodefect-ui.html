@@ -47,7 +47,8 @@
 </form>
 <main id="inspection-screen" style="display: none"><nav aria-label="서비스 메뉴" class="tabs"><button aria-pressed="true" data-tab="inspect" type="button">이미지 검사</button><button aria-pressed="false" data-tab="history" type="button">검사 이력</button><button aria-pressed="false" data-tab="monitor" hidden="" type="button">모니터링</button>
 <button aria-pressed="false" data-tab="training" hidden type="button">재학습</button>
-<button aria-pressed="false" data-tab="invite" hidden="" type="button">작업자 초대</button></nav>
+<button aria-pressed="false" data-tab="invite" hidden="" type="button">작업자 초대</button>
+<button aria-pressed="false" data-tab="workspaces" hidden type="button">작업장</button></nav>
 <div class="layout" id="panel-inspect">
 <!-- 검사 이미지 -->
 <section class="card side">
@@ -307,7 +308,15 @@
 <label for="invite-link">발급된 초대 링크</label>
 <input id="invite-link" readonly="" type="url"/>
 <p id="invite-status" role="status"></p>
-</form></section></main>
+</form></section>
+<section class="card" hidden id="panel-workspaces" aria-labelledby="workspace-title">
+  <h2 id="workspace-title">작업장</h2>
+  <p class="hint">등록된 작업장의 현재 자원 상태를 조회합니다.</p>
+  <div id="workspace-list" class="row" aria-label="작업장 목록"></div>
+  <p id="workspace-status" role="status"></p>
+  <div id="workspace-resources"></div>
+</section>
+</main>
 <dialog id="delete-dialog" aria-labelledby="delete-title">
   <h2 id="delete-title">삭제할 이미지 선택</h2>
   <button id="select-all-delete" type="button" class="secondary">전체 선택</button>
