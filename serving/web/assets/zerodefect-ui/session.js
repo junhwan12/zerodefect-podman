@@ -988,6 +988,7 @@
   const workerField = document.getElementById("history-worker-field");
   const workerSelect = document.getElementById("history-worker-select");
   let historySession = 0;
+  let historyRequestSequence = 0;
   let workerListState = "idle";
   const historyDate = new Intl.DateTimeFormat("ko-KR", {
     dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Seoul", hourCycle: "h23",
@@ -1237,12 +1238,25 @@
   }
 
   async function loadHistory(page, filters = historyFilters) {
-    if (historyButton.disabled) return;
     const session = historySession;
-    historyButton.disabled = true;
+    const sequence = ++historyRequestSequence;
+    const isCurrent = () =>
+      session === historySession &&
+      sequence === historyRequestSequence;
+
+    historyFilters = new URLSearchParams(filters);
+
+    historyRows.replaceChildren();
+    historyTable.hidden = true;
+    historyDetailData.replaceChildren();
+    historyDetailData.hidden = true;
+    historyDetailSelection.textContent = "검사 이력을 불러오는 중입니다.";
+    pagination.replaceChildren();
+    pagination.hidden = true;
+    activeHistoryButton = undefined;
     historyStatus.textContent = "검사 이력을 불러오는 중입니다.";
     try {
-      const params = new URLSearchParams(filters);
+      const params = new URLSearchParams(historyFilters);
       params.set("page", page);
       const response = await fetch(`/api/inference/history?${params}`);
       if (response.status === 401) throw new Error("다시 로그인해 주세요.");
@@ -1250,7 +1264,7 @@
       if (!response.ok) throw new Error(`검사 이력 조회 실패 (${response.status})`);
 
       const { records, total, total_pages: totalPages } = await response.json();
-      if (session !== historySession) return;
+      if (!isCurrent()) return;
       if (!Number.isInteger(totalPages) || !Number.isInteger(total)) {
         throw new Error("페이지 정보를 반환하는 API 버전을 배포해 주세요.");
       }
@@ -1263,15 +1277,15 @@
       historyDetailData.replaceChildren();
       historyDetailData.hidden = true;
       for (const record of records) addHistoryRecord(record);
-      historyFilters = filters;
       historyTable.hidden = records.length === 0;
       historyStatus.textContent = records.length
         ? `총 ${total.toLocaleString("ko-KR")}건 · ${page}/${totalPages}페이지 · 현재 ${records.length}건`
         : `총 ${total.toLocaleString("ko-KR")}건 · 표시할 검사 이력이 없습니다.`;
     } catch (error) {
-      if (session === historySession) historyStatus.textContent = error.message;
-    } finally {
-      if (session === historySession) historyButton.disabled = false;
+      if (isCurrent()) {
+        historyStatus.textContent = error.message;
+        historyDetailSelection.textContent = "검사 이력 조회에 실패했습니다.";
+      }
     }
   }
 
