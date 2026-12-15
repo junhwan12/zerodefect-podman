@@ -39,7 +39,8 @@ function formatInspectionBox(box) {
   const chosenVersions = { detector: "", classifier: "" };
   const deleteSelection = new Set();
   let modelRefreshTimer = null;
-  let modelRefreshPending = false;
+  let modelRefreshRequest = null;
+  let modelSessionActive = false;
   const modelListKeys = { detector: "", classifier: "" };
   const modelDropdowns = ["detector", "classifier"];
   let renderToken = 0;
@@ -1231,17 +1232,29 @@ function formatInspectionBox(box) {
   }
 
   async function loadModelInfo() {
-    if (modelRefreshPending) return;
-    modelRefreshPending = true;
+    if (!modelSessionActive || modelRefreshRequest) return;
+
+    const controller = new AbortController();
+    modelRefreshRequest = controller;
+
+    const isCurrent = () =>
+      modelSessionActive &&
+      modelRefreshRequest === controller &&
+      !controller.signal.aborted;
     const message = $("model-info");
 
     try {
       const response = await fetch("/api/models/versions", {
         cache: "no-store",
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(8000)
+        ]),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
+      if (!isCurrent()) return;
+
       if (!Array.isArray(data.detectors) || !Array.isArray(data.classifiers)) {
         throw new Error("Invalid model version list");
       }
@@ -1256,16 +1269,22 @@ function formatInspectionBox(box) {
       message.hidden = true;
       syncControls();
     } catch {
-      message.textContent = "모델 버전 목록 조회 실패 · 목록 다시 열기";
-      message.hidden = false;
+      if (isCurrent()) {
+        message.textContent = "모델 버전 목록 조회 실패 · 목록 다시 열기";
+        message.hidden = false;
+      }
     } finally {
-      modelRefreshPending = false;
+      if (modelRefreshRequest === controller) {
+        modelRefreshRequest = null;
+      }
     }
   }
 
   for (const role of modelDropdowns) {
     const dropdown = $(`${role}-dropdown`);
     dropdown.addEventListener("toggle", () => {
+      if (!modelSessionActive) return;
+
       if (dropdown.open) {
         loadModelInfo();
         if (modelRefreshTimer === null) modelRefreshTimer = setInterval(loadModelInfo, 10000);
@@ -1479,5 +1498,22 @@ function formatInspectionBox(box) {
   applyFilter();
   syncControls();
   renderViewer();
-  window.addEventListener("session-ready", loadModelInfo, { once: true });
+  window.addEventListener("console-session-reset", () => {
+    modelSessionActive = false;
+
+    clearInterval(modelRefreshTimer);
+    modelRefreshTimer = null;
+
+    modelRefreshRequest?.abort();
+    modelRefreshRequest = null;
+
+    for (const role of modelDropdowns) {
+      $(`${role}-dropdown`).open = false;
+    }
+  });
+
+  window.addEventListener("session-ready", () => {
+    modelSessionActive = true;
+    loadModelInfo();
+  });
 })();
