@@ -20,8 +20,6 @@
   --surface-subtle: #f7f9fc;
   --surface-hover: #f8faff;
   --viewer-bg: #e9edf2;
-  --sidebar-width: 210px;
-  --aux-width: 270px;
 }
 
 :root[data-theme="dark"] {
@@ -113,8 +111,6 @@ p { margin: 8px 0; }
 header.console-header {
   --text-scale: 1;
   font-size: 14px;
-  min-height: 58px;
-  padding: 8px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   display: flex;
@@ -218,11 +214,7 @@ button.console-label:hover:not(:disabled) { filter: none; color: var(--ink); }
 
 /* 메인 콘솔 셸: 좌측 사이드바 + 중앙 작업 공간 + 우측 보조 패널 */
 main.console-shell {
-  max-width: 2200px;
-  margin: 0 auto;
-  padding: 16px 20px 28px;
   display: grid;
-  gap: 16px;
   align-items: start;
 }
 main.console-shell.aux-collapsed .console-aux-panel {
@@ -234,15 +226,9 @@ main.console-shell.aux-collapsed .console-aux-panel {
 /* 좌측 사이드바 콘솔 */
 .console-sidebar {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px 10px;
   position: sticky;
-  top: 74px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: calc(100dvh - 96px);
 }
 .sidebar-section-label {
   font-size: calc(11px * var(--text-scale, 1));
@@ -254,7 +240,6 @@ main.console-shell.aux-collapsed .console-aux-panel {
 .console-sidebar .tabs {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   border: 0;
   margin: 0;
 }
@@ -264,11 +249,8 @@ main.console-shell.aux-collapsed .console-aux-panel {
   gap: 10px;
   width: 100%;
   text-align: left;
-  border: 1px solid transparent;
-  border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  padding: 10px 12px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -324,10 +306,6 @@ main.console-shell.sidebar-collapsed .console-sidebar .tabs button {
 /* 우측 보조 패널 슬롯 */
 .console-aux-panel {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 14px;
-  top: 74px;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
@@ -949,7 +927,6 @@ tbody tr:hover { background: var(--surface-hover); }
   color: var(--ink);
   border: 1px solid var(--line);
   padding: 8px 14px;
-  border-radius: 999px;
   font-weight: 600;
 }
 .workspace-chip[aria-pressed="true"] {
@@ -962,7 +939,6 @@ tbody tr:hover { background: var(--surface-hover); }
 }
 .workspace-resource-group {
   border: 1px solid var(--line);
-  border-radius: 8px;
   background: var(--surface);
 }
 .workspace-resource-header {
@@ -1057,20 +1033,12 @@ dialog::backdrop { background: #17243b88; }
     grid-template-columns: minmax(0, 1fr);
     padding: 12px;
   }
-  .console-sidebar {
-    position: static;
-    min-height: auto;
-    padding: 8px;
-  }
-  .sidebar-section-label, .sidebar-footer { display: none; }
   .console-sidebar .tabs {
-    flex-direction: row;
     overflow-x: auto;
   }
-  .console-sidebar .tabs button { width: auto; flex: none; }
+  .console-sidebar .tabs button { flex: none; }
   main.console-shell.sidebar-collapsed .nav-text { display: inline; }
   .console-aux-panel {
-    grid-column: 1;
     grid-template-columns: minmax(0, 1fr);
   }
   #history-layout { grid-template-columns: minmax(0, 1fr); }
