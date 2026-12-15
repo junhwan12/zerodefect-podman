@@ -437,7 +437,7 @@
     }
 
     async function api(suffix, options) {
-      const response = await fetch("/api/training/jobs" + suffix, {
+      const response = await window.ZeroDefectApi.request("/api/training/jobs" + suffix, {
         credentials: "same-origin", cache: "no-store", ...options,
       });
       if (!response.ok) {
