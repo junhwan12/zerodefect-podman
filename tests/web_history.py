@@ -213,6 +213,66 @@ try:
 
 
 
+
+        # Concurrent authentication expiration events.
+        page.route(
+            "**/api/auth/me",
+            lambda route: route.fulfill(
+                status=401,
+                json={"detail": "Session expired"}
+            )
+        )
+
+        counts = page.evaluate("""
+            async () => {
+                let requests = 0;
+                let resets = 0;
+                const original = window.fetch;
+
+                window.fetch = function (...args) {
+                    if (args[0] === '/api/auth/me') {
+                        requests++;
+                    }
+                    return original.apply(this, args);
+                };
+
+                window.addEventListener(
+                    'console-session-reset',
+                    () => resets++
+                );
+
+                for (let i = 0; i < 2; i++) {
+                    window.dispatchEvent(
+                        new Event('inspection-session-expired')
+                    );
+                }
+
+                await Promise.resolve();
+                return {requests, resets};
+            }
+        """)
+
+        print("Concurrent session refresh:", counts)
+
+        expect(page.locator("#login-form")).to_be_visible()
+        expect(page.locator("#inspection-screen")).to_be_hidden()
+
+        page.unroute_all(behavior="wait")
+
+        assert counts == {
+            "requests": 1,
+            "resets": 1
+        }, counts
+
+        expect(page.get_by_role(
+            "button", name="sample-2.png 상세 보기"
+        )).to_have_count(0)
+
+        assert not errors, errors
+
+        print("PASS: Single-flight session refresh")
+        print("PASS: Expired session history isolation")
+
         browser.close()
 finally:
     server.shutdown()

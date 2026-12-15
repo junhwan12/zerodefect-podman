@@ -799,12 +799,22 @@
     screen.style.display = "none";
   }
 
+  let sessionExpirationRefresh = null;
+
   window.addEventListener("inspection-session-expired", () => {
-    refreshSession().then(() => {
-      if (!form.hidden) status.textContent = "세션이 만료되었습니다. 다시 로그인한 뒤 검사 재개를 누르세요.";
-    }).catch((error) => {
-      status.textContent = error.message;
-    });
+    if (sessionExpirationRefresh) return;
+
+    sessionExpirationRefresh = Promise.resolve()
+      .then(refreshSession)
+      .then(() => {
+        if (!form.hidden) status.textContent = "세션이 만료되었습니다. 다시 로그인한 뒤 검사 재개를 누르세요.";
+      })
+      .catch((error) => {
+        status.textContent = error.message;
+      })
+      .finally(() => {
+        sessionExpirationRefresh = null;
+      });
   });
 
   form.addEventListener("submit", async (event) => {
