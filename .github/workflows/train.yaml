@@ -25,11 +25,17 @@ jobs:
       OBJECT_STORAGE_ACCESS_KEY: ${{ secrets.MODEL_STORAGE_ACCESS_KEY }}
       OBJECT_STORAGE_SECRET_KEY: ${{ secrets.MODEL_STORAGE_SECRET_KEY }}
       PYTHONIOENCODING: utf-8
-      PY: C:\Users\94\anaconda3\envs\defect-baseline-gpu\python.exe
+      PY: ${{ vars.GPU_TRAINING_PYTHON }}
     steps:
       - uses: actions/checkout@v4
         with:
           clean: false
+
+      - name: Check configured Python
+        run: |
+          if (-not $env:PY -or -not (Test-Path -LiteralPath $env:PY)) {
+            throw "Set GPU_TRAINING_PYTHON to the Python executable on the GPU runner."
+          }
 
       - name: Anomaly
         if: inputs.model == 'anomaly'

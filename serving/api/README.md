@@ -10,8 +10,8 @@ FastAPI가 로그인·모델 선택·이미지 추론·검사 이력·재검토�
 | [model_service.py](model_service.py) | MLflow 모델 로드, 입력·출력 변환, 박스 처리 |
 | [auth.py](auth.py) | 비밀번호·초대·세션 처리 |
 | [db.py](db.py) | DB 연결, 모델 원본·검토 결과 저장, 역할별 이력 조회 |
-| [서비스 Compose](../../infra/service/compose.service.yaml) | 실행 이미지와 연결 환경변수 |
-| [DB 스키마](../../infra/mlops/db/) | 검사·계정·재검토 SQL. 커밋과 운영 적용은 별도 |
+| [DEV API Compose](../../deploy/podman/api/compose.yaml) | 실행 이미지와 연결 환경변수 |
+| [DB 스키마](../../deploy/podman/db/init/sql/) | 검사·계정·재검토 SQL. 커밋과 운영 적용은 별도 |
 
 모델은 `MLFLOW_TRACKING_URI`, `MODEL_URI`, `CLASSIFIER_MODEL_URI`로 연결합니다. DB는 `INFERENCE_DB_HOST`, `INFERENCE_DB_PORT`, `INFERENCE_DB_NAME`, `INFERENCE_DB_USER`, `INFERENCE_DB_PASSWORD`를 사용합니다. 실제 값은 서버 환경 파일에서 관리합니다. DB 연결·스키마는 계정 인증에도 필요합니다.
 
@@ -84,6 +84,6 @@ API의 재검토 조건은 **불량이며 박스가 없거나 유형이 brown·b
 
 ## Grafana와 GPU API 중계
 
-Nginx 내부 인증 요청은 `/auth/grafana-proxy`에서 서비스 세션을 검사합니다. 관리자·작업자이면 204와 `X-DefectCatch-User: defectcatch-{user_id}`를 반환합니다. Nginx가 `X-WEBAUTH-USER`로 전달하며 외부 `/api/auth/grafana-proxy` 직접 호출은 Nginx에서 차단합니다. 서비스 역할 자체는 전달하지 않습니다. Grafana 권한·주소·검증 결과는 [서비스 문서](../../infra/service/README.md)를 참고합니다.
+Nginx 내부 인증 요청은 `/auth/grafana-proxy`에서 서비스 세션을 검사합니다. 관리자·작업자이면 204와 `X-DefectCatch-User: defectcatch-{user_id}`를 반환합니다. Nginx가 `X-WEBAUTH-USER`로 전달하며 외부 `/api/auth/grafana-proxy` 직접 호출은 Nginx에서 차단합니다. 서비스 역할 자체는 전달하지 않습니다. Grafana 권한·주소·검증 결과는 [DEV 실행 문서](../../deploy/podman/README.md)를 참고합니다.
 
 관리자만 `/api/training/jobs`의 목록·시작, `/api/training/jobs/{job_id}/log`, `/api/training/jobs/{job_id}/stop`을 사용할 수 있습니다. 서버의 `GPU_TRAINING_URL`, `GPU_TRAINING_TOKEN`으로 GPU API에 중계하며 토큰은 브라우저에 전달하지 않습니다. 학습·등록·모델 승격·배포는 이 중계 기능의 완료와 구분합니다.

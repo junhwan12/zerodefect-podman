@@ -1,6 +1,6 @@
 # 불량제로 검사 웹 UI
 
-브라우저는 Nginx의 `/api/`를 통해 FastAPI를 호출합니다. Nginx가 제공하는 시작 파일은 [zerodefect-ui.html](zerodefect-ui.html)입니다. [API 계약](../api/README.md)과 [서비스 실행·인증](../../infra/service/README.md)을 함께 참고합니다.
+브라우저는 Nginx의 `/api/`를 통해 FastAPI를 호출합니다. Nginx가 제공하는 시작 파일은 [zerodefect-ui.html](zerodefect-ui.html)입니다. [API 계약](../api/README.md)과 [DEV 실행·인증](../../deploy/podman/README.md)을 함께 참고합니다.
 
 ## 파일 구조
 

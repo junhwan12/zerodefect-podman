@@ -23,7 +23,7 @@ GitHub의 Code 화면은 소스를 보여준다. 저장소를 열거나 clone하
 | 플랫폼 관리자 검사 | [admin_management.py](serving/api/admin_management.py), [authorization.py](serving/api/authorization.py) |
 | 작업장 목록·Kubernetes 상태 조회 | [workspace_console.py](serving/api/workspace_console.py) |
 | 웹 화면·메뉴 권한·작업장 조회 | [HTML](serving/web/zerodefect-ui.html), [session.js](serving/web/assets/zerodefect-ui/session.js) |
-| Kubernetes 최소 조회 권한·연결 시험 | [rbac.yaml](deploy/kubeadm/console/rbac.yaml), [check.yaml](deploy/kubeadm/console/check.yaml) |
+| Kubernetes 최소 조회 권한 | [rbac.yaml](deploy/kubeadm/console/rbac.yaml) |
 | 컨테이너 빌드 | [기본 API](containers/api/Containerfile), [콘솔 API](containers/api/Containerfile.console), [Web](containers/web/Containerfile) |
 | 자동 검사 | [CI 설정](.github/workflows/ci.yaml), [테스트](tests/) |
 
@@ -124,7 +124,7 @@ podman build -f containers/web/Containerfile \
 
 [Podman 구성 가이드](deploy/podman/README.md)의 준비·기동 순서를 함께 확인한다. 공개 사본의 `192.0.2.*`, `example.invalid` 등은 예시값이다. 실제 네트워크·DNS·이미지 주소로 바꾸기 전에는 그대로 실행하지 않는다. 현재 Podman Compose는 기본 API 이미지와 기존 설정을 사용하며, 콘솔 API 이미지·연결 변수·인증 볼륨을 자동 구성하지 않는다.
 
-[콘솔 연결 시험](deploy/kubeadm/console/check.yaml)은 API 웹서버 배포 파일이 아닌 일회성 조회 시험 Pod이다. 이미지 자리표시자를 실제 시험 이미지로 바꾸고 [RBAC](deploy/kubeadm/console/rbac.yaml)를 준비해야 한다. 토큰은 projected ServiceAccount 볼륨으로 제공하며, 관리자 kubeconfig나 토큰 값을 Git에 넣지 않는다. `kubectl` 버전과 대상 클러스터 버전의 호환성도 확인한다.
+[RBAC](deploy/kubeadm/console/rbac.yaml)는 등록 namespace의 Deployment·Pod·Service·PVC 조회만 허용한다. 이전 일회성 시험 Pod와 시험용 이미지는 제거했다. 실제 API 컨테이너에 `kubectl`과 조회 전용 kubeconfig·CA·토큰을 준비한다. 관리자 kubeconfig나 토큰을 Git에 넣지 않는다. 실제 DEV에서는 컨테이너에서 `get deployments` 조회 성공을 확인했으며, 이 사실이 다른 환경의 연결까지 보장하지는 않는다.
 
 ### 7. 이번에 실제 확인한 범위
 
@@ -252,6 +252,10 @@ flowchart TD
 <a id="delivery"></a>
 ## 3. 빌드와 배포
 
+현재 GitHub Actions는 PR과 `main` 변경에서 Python 테스트 및 API·Web·MLflow 이미지 빌드를 수행한다. 빌드 이미지를 레지스트리에 Push하거나 서버에 배포하지 않는다. 이전 NCR 로그인·배포·러너 점검 워크플로는 제거했다. `ENABLE_LEGACY_NCR_DEPLOY` 변수는 더 이상 사용하지 않는다. 실제 DEV 반영은 소스 마운트와 `scripts/start-dev-folder.py`·`scripts/start-dev-llm.py`를 사용한다.
+
+아래는 현재 자동 배포가 아닌 이전 Jenkins·kind 실습 이력이다.
+
 ```mermaid
 flowchart TD
   G[Gitea 소스] --> J[Jenkins]
@@ -273,9 +277,9 @@ flowchart TD
 | [serving/api](serving/api/README.md) · [serving/web](serving/web/README.md) | 추론 API와 작업자 화면 |
 | [containers](containers/) · [deploy/podman](deploy/podman/README.md) | 이미지 빌드 및 개발 환경 |
 | [deploy/kind](deploy/kind/) | 과거 Kubernetes 사전 검증 |
-| [infra/service](infra/service/README.md) · [infra/mlops](infra/mlops/README.md) | 기존 서비스와 MLOps 구성 |
+| [infra/mlops](infra/mlops/README.md) | MLflow 이미지 빌드 입력과 선택적 실험 화면 |
 | [model](model/) · [tests](tests/) | 모델 관련 코드 및 기능별 테스트 |
-| [deploy/kubeadm/console](deploy/kubeadm/console/) | 작업장 조회 전용 RBAC와 Kubernetes 연결 시험 Pod |
+| [deploy/kubeadm/console](deploy/kubeadm/console/) | 작업장 조회 전용 RBAC |
 | 별도 팀 저장소의 과거 `junhwan/project2-infra` 스냅샷 | 기존 kubeadm 매니페스트·DB 권한 SQL·NFS·HAProxy 자료. 이 저장소 `main`에 전체 통합됐다고 가정하지 않는다. |
 
 공개용 예시 주소는 실제 환경에 맞게 바꾼다. 원본 VM의 DB 덤프, 이미지 파일, 레지스트리 인증정보, 모델 아티팩트는 별도 준비한다.
@@ -475,3 +479,13 @@ mv "$DIR/.capture-001.png.part" "$DIR/capture-001.png"
 
 카메라 영상 스트리밍이나 지연 시간 보장 기능은 아니다. 입력 파일 안정 대기와 추론 시간이 더해지는 폴더 기반 자동 검사다. 처리량과 NFS 성능은 실제 환경에서 측정해야 한다. Kubernetes 인프라 조회 504나 LLM 디스크 부족 문제를 해결하는 기능도 아니다.
 <!-- FOLDER_INGESTION_END -->
+
+## 저장소 파일 정리 기준
+
+현재 실행 설정은 `deploy/podman/`, DB 스키마는 `deploy/podman/db/init/sql/`, Grafana 대시보드는 `dashboards/workers/`와 `dashboards/admins/`를 관리 원본으로 사용한다. 기존 서버의 `/opt` 실행 설정과 저장소 파일이 자동 동기화된다고 가정하지 않는다.
+
+이전 NCR 배포 스택·중복 SQL·중복 대시보드·일회성 콘솔 시험 파일은 제거했다. Jenkins와 kind 설정은 서로 참조하고 외부 작업의 사용 여부를 확인하지 못했으므로 과거 실습 자료로 유지한다. GPU 학습·실험 UI·비동기 큐·테스트·001~015 마이그레이션은 현재 실행하지 않는다는 이유만으로 삭제하지 않는다. GPU 수동 워크플로는 `GPU_TRAINING_PYTHON` 저장소 변수로 실행 파일 경로를 지정한다.
+
+이 정리는 Git 파일과 참조만 변경하며 서버 컨테이너·namespace·PV/PVC·NFS 파일·DB를 삭제하지 않는다. 제거된 파일은 Git 이력으로 복원할 수 있다.
+
+삭제 파일별 근거와 복원 기준은 [저장소 정리 기록](docs/repository-cleanup.md)을 참고한다.
