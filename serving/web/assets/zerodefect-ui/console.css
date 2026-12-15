@@ -222,15 +222,8 @@ main.console-shell {
   margin: 0 auto;
   padding: 16px 20px 28px;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--aux-width);
   gap: 16px;
   align-items: start;
-}
-main.console-shell.sidebar-collapsed {
-  --sidebar-width: 64px;
-}
-main.console-shell.aux-collapsed {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 }
 main.console-shell.aux-collapsed .console-aux-panel {
   display: none;
@@ -311,7 +304,6 @@ main.console-shell.sidebar-collapsed .console-sidebar .tabs button {
 }
 
 .sidebar-footer {
-  margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid var(--line);
   display: flex;
@@ -335,9 +327,7 @@ main.console-shell.sidebar-collapsed .console-sidebar .tabs button {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 14px;
-  position: sticky;
   top: 74px;
-  display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
@@ -954,12 +944,6 @@ tbody tr:hover { background: var(--surface-hover); }
 #invite-status { grid-column: 1 / -1; margin: 0; }
 
 /* 작업장 표 개편 스타일 */
-.workspace-selector {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
 .workspace-chip {
   background: var(--surface-subtle);
   color: var(--ink);
@@ -974,14 +958,11 @@ tbody tr:hover { background: var(--surface-hover); }
   color: var(--blue-ink);
 }
 #workspace-resources {
-  display: grid;
-  gap: 16px;
   margin-top: 12px;
 }
 .workspace-resource-group {
   border: 1px solid var(--line);
   border-radius: 8px;
-  overflow: hidden;
   background: var(--surface);
 }
 .workspace-resource-header {
