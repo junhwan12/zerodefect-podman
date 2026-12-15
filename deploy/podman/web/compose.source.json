@@ -1,0 +1,9 @@
+{
+  "services": {
+    "web": {
+      "volumes": [
+        "${PROJECT_ROOT:?프로젝트 절대 경로를 지정하세요}/serving/web:/usr/share/nginx/html:ro,z"
+      ]
+    }
+  }
+}

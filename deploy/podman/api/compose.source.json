@@ -1,0 +1,26 @@
+{
+  "services": {
+    "api": {
+      "volumes": [
+        "${PROJECT_ROOT:?프로젝트 절대 경로를 지정하세요}/serving/api:/app:ro,z"
+      ],
+      "environment": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "USER": "zerodefect",
+        "LOGNAME": "zerodefect",
+        "HOME": "/tmp"
+      },
+      "command": [
+        "uvicorn",
+        "main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--reload",
+        "--reload-dir",
+        "/app"
+      ]
+    }
+  }
+}
