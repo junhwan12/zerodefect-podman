@@ -98,19 +98,28 @@ try:
 
         page.evaluate("""
             () => {
-                window.__oldHistorySettled = false;
-                const original = Response.prototype.json;
+                window.__oldHistoryDelivered = false;
+                window.__oldHistoryParsed = false;
 
-                Response.prototype.json = async function (...args) {
-                    const data = await original.apply(this, args);
+                const original = window.fetch;
 
-                    if (this.url.includes('lot_id=lot-1')) {
+                window.fetch = async function (...args) {
+                    const response = await original.apply(this, args);
+
+                    if (response.url.includes('lot_id=lot-1')) {
+                        const parse = response.json.bind(response);
+
+                        response.json = (...args) => {
+                            window.__oldHistoryParsed = true;
+                            return parse(...args);
+                        };
+
                         setTimeout(() => {
-                            window.__oldHistorySettled = true;
+                            window.__oldHistoryDelivered = true;
                         }, 0);
                     }
 
-                    return data;
+                    return response;
                 };
             }
         """)
@@ -139,8 +148,14 @@ try:
         held[0].fulfill(json=history_response("lot-1"))
 
         page.wait_for_function(
-            "() => window.__oldHistorySettled === true"
+            "() => window.__oldHistoryDelivered === true"
         )
+
+        assert not page.evaluate(
+            "window.__oldHistoryParsed"
+        )
+
+        print("PASS: Stale response discarded before JSON parsing")
 
         expect(page.get_by_role(
             "button", name="lot-2.png 상세 보기"
