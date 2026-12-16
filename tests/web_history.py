@@ -90,6 +90,11 @@ try:
             lambda route: route.continue_()
         )
 
+        page.route(
+            "**/assets/zerodefect-ui/training.js",
+            lambda route: route.continue_()
+        )
+
         page.goto(base + "/zerodefect-ui.html")
 
         expect(page.locator("#inspection-screen")).to_be_visible()

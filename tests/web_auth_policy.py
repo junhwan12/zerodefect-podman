@@ -112,6 +112,11 @@ try:
                 );
             """)
 
+            page.route(
+                "**/assets/zerodefect-ui/training.js",
+                lambda route: route.continue_()
+            )
+
             page.goto(base + "/zerodefect-ui.html")
 
             expect(
