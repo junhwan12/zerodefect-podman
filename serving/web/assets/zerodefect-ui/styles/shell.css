@@ -1,13 +1,12 @@
 /* 상단 유틸리티 헤더 */
 header.console-header {
-  --text-scale: 1;
-  font-size: 14px;
+  font-size: calc(13px * var(--text-scale, 1));
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-4);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -59,7 +58,7 @@ button.console-label:hover:not(:disabled) { filter: none; color: var(--ink); }
 .header-account:has(#logout-button[hidden]) { display: none; }
 #account-name {
   min-width: 0;
-  max-width: 24ch;
+  max-width: min(24ch, 45vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -93,11 +92,13 @@ button.console-label:hover:not(:disabled) { filter: none; color: var(--ink); }
 /* 로그인 / 회원가입 폼 */
 #login-form, #register-form {
   max-width: 420px;
-  margin: 80px auto;
+  width: min(420px, calc(100% - 32px));
+  margin: clamp(32px, 8vh, 80px) auto;
+  box-shadow: var(--shadow-card);
   background: var(--surface);
   border: 1px solid var(--line);
   padding: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 #login-form input, #register-form input { width: 100%; margin-bottom: 12px; }
 #login-form button, #register-form button { width: 100%; margin-top: 12px; }

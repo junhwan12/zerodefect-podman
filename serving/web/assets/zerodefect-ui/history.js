@@ -8,7 +8,6 @@
     const historyDetail = document.getElementById("history-detail");
     const historyDetailSelection = document.getElementById("history-detail-selection");
     const historyDetailData = document.getElementById("history-detail-data");
-    const stackedHistory = window.matchMedia("(max-width: 950px)");
 
     const historySearch = document.getElementById("history-search");
     const historyPeriod = document.getElementById("history-period");
@@ -281,7 +280,7 @@
         ] : [])
       );
       historyDetailData.hidden = false;
-      if (stackedHistory.matches) historyDetail.focus();
+      if (getComputedStyle(historyDetail).position !== "sticky") historyDetail.focus();
     }
 
     function renderHistoryPages(page, totalPages) {

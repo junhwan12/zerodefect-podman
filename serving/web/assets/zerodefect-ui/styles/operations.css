@@ -24,7 +24,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
-  box-shadow: 0 6px 16px #0003;
+  box-shadow: var(--shadow-panel);
 }
 .history-datetime { min-width: 0; margin: 0; padding: 0; border: 0; }
 .history-datetime legend { padding: 0; margin: 0 0 4px; font-size: calc(13px * var(--text-scale, 1)); font-weight: 600; }
@@ -69,10 +69,10 @@
   gap: 16px;
   align-items: start;
 }
-#history-table-scroll { overflow-x: auto; }
+#history-table-scroll { overflow-x: auto; min-width: 0; }
 table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--text-scale, 1)); white-space: nowrap; }
 th { text-align: left; background: var(--surface-subtle); font-weight: 600; }
-td, th { padding: 11px 14px; border-bottom: 1px solid var(--line); }
+td, th { padding: var(--space-3); border-bottom: 1px solid var(--line); }
 tbody tr:hover { background: var(--surface-hover); }
 #history-rows tr { cursor: pointer; }
 #history-rows tr:has(.history-view-button[aria-pressed="true"]) { background: var(--blue-soft); }
@@ -155,7 +155,7 @@ tbody tr:hover { background: var(--surface-hover); }
 #panel-training .training-progress progress { display: block; width: 100%; height: 14px; accent-color: var(--blue); }
 #panel-training .training-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #panel-training .training-secondary { margin-top: 16px; }
-#panel-training .training-log { max-height: 300px; min-height: 90px; overflow: auto; white-space: pre-wrap; background: var(--surface-subtle); padding: 12px; border-radius: 6px; }
+#panel-training .training-log { max-height: 420px; min-height: 90px; overflow: auto; white-space: pre-wrap; background: var(--surface-subtle); padding: 12px; border-radius: 6px; }
 #panel-training .training-table tbody tr { cursor: pointer; }
 #panel-training .training-table tbody tr[data-selected="true"] { background: var(--blue-soft); }
 #panel-training .training-scroll { overflow-x: auto; }
@@ -217,9 +217,10 @@ dialog {
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 24px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
   color: var(--ink);
+  box-shadow: var(--shadow-panel);
 }
 dialog::backdrop { background: #17243b88; }
 #download-options, :is(#delete-options, #reinspect-options) {

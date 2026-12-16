@@ -53,7 +53,7 @@
       const groups = {inspect: "품질 검사", history: "품질 검사", lots: "품질 검사", lines: "운영", monitor: "운영", training: "운영", workspaces: "운영", invite: "관리"};
       document.getElementById("console-page-title").textContent = info.title;
       document.getElementById("console-breadcrumb").textContent = `${groups[name]} / ${info.title}`;
-      document.getElementById("console-page-note").textContent = name === "workspaces" ? "읽기 전용 · 현재 조회값" : info.title;
+      document.getElementById("console-page-note").textContent = info.hint;
     }
   }
 
