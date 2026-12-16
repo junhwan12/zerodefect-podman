@@ -1,0 +1,246 @@
+/* 상단 유틸리티 헤더 */
+header.console-header {
+  --text-scale: 1;
+  font-size: 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.header-title, .header-actions, .text-size-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header.console-header strong {
+  font-size: calc(20px * var(--text-scale, 1));
+  letter-spacing: -.6px;
+  white-space: nowrap;
+}
+header.console-header strong span { color: var(--blue); }
+
+.icon-toggle {
+  padding: 4px 9px;
+  min-height: 32px;
+  line-height: 1;
+}
+
+.console-label {
+  letter-spacing: 2px;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  padding-left: 8px;
+}
+button.console-label {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0 0 0 8px;
+  font-weight: 500;
+}
+button.console-label:hover:not(:disabled) { filter: none; color: var(--ink); }
+
+.header-actions { margin-left: auto; flex-wrap: wrap; max-width: 100%; }
+.header-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 8px;
+}
+.header-account:has(#logout-button[hidden]) { display: none; }
+#account-name {
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--ink);
+  font-weight: 700;
+}
+#logout-button { float: none; padding: 6px 12px; flex-shrink: 0; }
+#logout-status { clear: right; text-align: right; margin: 0 20px; }
+#logout-status:empty { display: none; }
+
+.text-size-controls { gap: 4px; flex-wrap: wrap; }
+.text-size-controls button {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  padding: 3px 8px;
+  min-width: 32px;
+  min-height: 32px;
+}
+.text-size-controls #text-size-reset { min-width: 7ch; font-variant-numeric: tabular-nums; }
+.text-size-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 로그인 / 회원가입 폼 */
+#login-form, #register-form {
+  max-width: 420px;
+  margin: 80px auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 32px;
+  border-radius: 8px;
+}
+#login-form input, #register-form input { width: 100%; margin-bottom: 12px; }
+#login-form button, #register-form button { width: 100%; margin-top: 12px; }
+#login-form h2, #register-form h2 { font-size: calc(22px * var(--text-scale, 1)); margin-bottom: 24px; }
+
+/* 메인 콘솔 셸: 좌측 사이드바 + 중앙 작업 공간 + 우측 보조 패널 */
+main.console-shell {
+  display: grid;
+  align-items: start;
+}
+main.console-shell.aux-collapsed .console-aux-panel {
+  display: none;
+}
+
+.console-workspace { min-width: 0; }
+
+/* 좌측 사이드바 콘솔 */
+.console-sidebar {
+  background: var(--surface);
+  position: sticky;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-section-label {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: var(--muted);
+  padding: 2px 10px;
+}
+.console-sidebar .tabs {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  margin: 0;
+}
+.console-sidebar .tabs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.console-sidebar .tabs button:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+  filter: none;
+}
+.console-sidebar .tabs button[aria-pressed="true"] {
+  background: var(--blue-soft);
+  border-color: var(--blue-border);
+  color: var(--blue-ink);
+}
+
+main.console-shell.sidebar-collapsed .sidebar-section-label,
+main.console-shell.sidebar-collapsed .nav-text,
+main.console-shell.sidebar-collapsed .sidebar-role-badge {
+  display: none;
+}
+main.console-shell.sidebar-collapsed .console-sidebar .tabs button {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: center;
+}
+.sidebar-role-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: .05em;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* 우측 보조 패널 슬롯 */
+.console-aux-panel {
+  background: var(--surface);
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.aux-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.aux-header h2 { margin: 0; font-size: calc(15px * var(--text-scale, 1)); }
+.aux-close { padding: 3px 8px; font-size: calc(12px * var(--text-scale, 1)); }
+.aux-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.aux-card h3 {
+  margin: 0 0 6px;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--muted);
+}
+.aux-value {
+  margin: 0 0 4px;
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+  color: var(--blue-ink);
+}
+.aux-dl { margin: 0; font-size: calc(12px * var(--text-scale, 1)); }
+.aux-dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.aux-dl > div:last-child { border-bottom: 0; }
+.aux-dl dt { color: var(--muted); }
+.aux-dl dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.aux-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: calc(12px * var(--text-scale, 1));
+}
+.aux-legend li { display: flex; align-items: center; gap: 8px; }
+.aux-legend .swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.aux-legend .swatch.normal { background: #237a50; }
+.aux-legend .swatch.defect { background: #be3e36; }
+.aux-legend .swatch.review { background: #ad6800; }
+

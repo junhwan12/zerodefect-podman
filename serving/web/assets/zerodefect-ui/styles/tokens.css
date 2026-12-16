@@ -1,0 +1,51 @@
+:root {
+  --console-header-height: 60px;
+  --sidebar-width: 232px;
+  --aux-width: 300px;
+  --normal-ink: #146346;
+  --normal-bg: #eaf7ef;
+  --defect-ink: #a52c24;
+  --defect-bg: #ffeeeb;
+  --untyped-ink: #924700;
+  --untyped-bg: #fff1d9;
+  --error-ink: #643398;
+  --error-bg: #f3eaff;
+  --blue: #2563eb;
+  --blue-soft: #edf3ff;
+  --blue-border: #b9ccf6;
+  --blue-ink: #18449d;
+  --ink: #202b3c;
+  --muted: #697586;
+  --line: #dde3eb;
+  --input-line: #cdd5df;
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-subtle: #f7f9fc;
+  --surface-hover: #f8faff;
+  --viewer-bg: #e9edf2;
+}
+
+:root[data-theme="dark"] {
+  --normal-ink: #6ee7b7;
+  --normal-bg: #0f2e24;
+  --defect-ink: #fca5a5;
+  --defect-bg: #3b1818;
+  --untyped-ink: #fcd34d;
+  --untyped-bg: #36260d;
+  --error-ink: #d8b4fe;
+  --error-bg: #2b1940;
+  --blue: #4f83f7;
+  --blue-soft: #172747;
+  --blue-border: #2a457a;
+  --blue-ink: #93c5fd;
+  --ink: #e5ebf3;
+  --muted: #98a4b5;
+  --line: #273244;
+  --input-line: #36445b;
+  --bg: #0f141d;
+  --surface: #161d29;
+  --surface-subtle: #1c2534;
+  --surface-hover: #212c3e;
+  --viewer-bg: #0b0f17;
+}
+
