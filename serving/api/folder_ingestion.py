@@ -16,6 +16,7 @@ from starlette.datastructures import Headers
 from lot_management import one, many, require_lot
 
 log = logging.getLogger(__name__)
+log.setLevel(logging.INFO)
 MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -91,7 +92,12 @@ async def process_file(db, predict, root, source, filename, signature):
                     (source['id'],filename,digest))
             if row and (row['status']!='FAILED' or row['attempts']>=5 or
                         (row['next_retry_at'] and row['next_retry_at'].timestamp()>time.time())):
-                conn.rollback();return row['status'] != 'FAILED'
+                conn.rollback()
+                if row['status'] != 'FAILED':
+                    log.info('폴더 검사 중복 제외: source=%s job=%s state=%s',
+                             source['id'], row['id'], row['status'])
+                    return True
+                return False
             job_id=row['id'] if row else uuid4()
             attempts=(row['attempts'] if row else 0)+1
             conn.rollback()
@@ -114,7 +120,7 @@ async def process_file(db, predict, root, source, filename, signature):
                     'SET status=excluded.status,attempts=excluded.attempts,response=excluded.response,error=NULL,next_retry_at=NULL,updated_at=now()',
                     (job_id,source['id'],filename,digest,state,attempts,Jsonb(result)))
                 conn.commit()
-                log.info('폴더 검사 저장: source=%s job=%s state=%s',source['id'],job_id,state)
+                log.info('폴더 검사 저장: source=%s job=%s state=%s inspection=%s',source['id'],job_id,state,result.get('id'))
                 return True
             except Exception as exc:
                 conn.rollback()

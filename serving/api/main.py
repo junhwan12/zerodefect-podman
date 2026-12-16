@@ -2,6 +2,9 @@
 
 import asyncio
 import logging
+import os
+import platform
+from pathlib import Path
 from contextlib import asynccontextmanager
 from functools import partial
 
@@ -24,9 +27,32 @@ from workspace_console import install_workspace_routes
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
+def configure_cpu():
+    # Torch 2.11 CPU may dispatch MKL sqrt to AVX-512 on AVX-only DEV VMs.
+    if platform.machine() != "x86_64":
+        return
+    try:
+        lines = Path("/proc/cpuinfo").read_text().splitlines()
+    except OSError:
+        return
+    flags = next((line.split() for line in lines if line.startswith("flags")), [])
+    if "avx" not in flags or "avx2" in flags:
+        return
+
+    os.environ.update(
+        ATEN_CPU_CAPABILITY="default", ONEDNN_MAX_CPU_ISA="SSE41",
+        MKL_NUM_THREADS="1", OMP_NUM_THREADS="1",
+    )
+    import torch
+    torch.set_num_threads(1)
+    torch.backends.mkldnn.enabled = False
+    logging.getLogger(__name__).warning("AVX-only CPU: using single-threaded Torch compatibility mode")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
+    configure_cpu()
     app.state.sets = {
         key: {"detector": None, "classifier": None, "failed": False}
         for key in MODEL_SETS
