@@ -103,6 +103,10 @@
       document.getElementById("history-lot-label").hidden = false;
       document.getElementById("history-lot-clear").hidden = false;
       historyFilters = new URLSearchParams({lot_id: lotId});
+      if (event.detail.requestId) {
+        historyFilters.set("request_id", event.detail.requestId);
+        document.getElementById("history-lot-label").textContent += " · 요청 " + event.detail.requestId;
+      }
       loadHistory(1);
     });
 
@@ -111,6 +115,7 @@
       document.getElementById("history-lot-label").hidden = true;
       document.getElementById("history-lot-clear").hidden = true;
       historyFilters.delete("lot_id");
+      historyFilters.delete("request_id");
       loadHistory(1);
     });
 
@@ -353,6 +358,7 @@
         historyDetailData.hidden = true;
         for (const record of records) addHistoryRecord(record);
         historyTable.hidden = records.length === 0;
+        if (historyFilters.has("request_id") && records.length === 1) showHistoryDetail(records[0]);
         historyStatus.textContent = records.length
           ? `총 ${total.toLocaleString("ko-KR")}건 · ${page}/${totalPages}페이지 · 현재 ${records.length}건`
           : `총 ${total.toLocaleString("ko-KR")}건 · 표시할 검사 이력이 없습니다.`;
@@ -369,7 +375,10 @@
       const formData = new FormData(historySearch);
       const filters = new URLSearchParams();
       const lotFilter = document.getElementById("history-lot-filter").value;
-      if (lotFilter) filters.set("lot_id", lotFilter);
+      if (lotFilter) {
+        filters.set("lot_id", lotFilter);
+        document.getElementById("history-lot-label").textContent = "LOT · " + lotFilter;
+      }
       const names = [
         "date_from", "date_to", "filename", "prediction", "worker_id", "reviewed",
       ];

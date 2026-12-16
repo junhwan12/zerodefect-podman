@@ -59,6 +59,10 @@ class FolderTests(unittest.TestCase):
         for _ in range(2):asyncio.run(process_file(self.db,self.predict,self.root,source,name,sig))
         with self.db.connect_db() as c:
             self.assertEqual(c.execute('SELECT count(*) FROM inference_requests WHERE lot_id=%s',(self.item['id'],)).fetchone()[0],1)
+        source_data = self.request('GET', f"/lots/{self.item['id']}/folder-sources")['items'][0]
+        self.assertEqual(source_data['counts'], {'completed': 1, 'review': 0, 'failed': 0})
+        self.assertEqual(source_data['last_processed_at'], source_data['jobs'][0]['updated_at'])
+        self.assertTrue(source_data['jobs'][0]['request_id'])
         copy=self.file.with_name('copy.png');copy.write_bytes(b'image');seen={};candidates(self.root,[source],seen,0)
         for src,name,sig in candidates(self.root,[source],seen,6):asyncio.run(process_file(self.db,self.predict,self.root,src,name,sig))
         with self.db.connect_db() as c:self.assertEqual(c.execute('SELECT count(*) FROM inference_requests WHERE lot_id=%s',(self.item['id'],)).fetchone()[0],2)
@@ -89,3 +93,24 @@ class FolderTests(unittest.TestCase):
         with self.db.connect_db() as c:c.execute("UPDATE production_lots SET state='CLOSED' WHERE id=%s",(self.item['id'],))
         asyncio.run(process_file(self.db,self.predict,self.root,source,name,sig))
         with self.db.connect_db() as c:self.assertEqual(c.execute('SELECT count(*) FROM inference_requests WHERE lot_id=%s',(self.item['id'],)).fetchone()[0],0)
+
+    def test_final_failure_copy_and_retries(self):
+        async def failing(*args, **kwargs):
+            raise HTTPException(503,'시험 실패')
+        source,name,sig = self.batch()
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,INSPECTION_IMAGE_ROOT=root):
+            for attempt in range(1,6):
+                asyncio.run(process_file(self.db,failing,self.root,source,name,sig))
+                with self.db.connect_db() as conn:
+                    job,tries,retry,ref=conn.execute("""
+                        SELECT id,attempts,next_retry_at,response->>'failure_copy_id'
+                        FROM folder_jobs WHERE source_id=%s""",(source['id'],)).fetchone()
+                    self.assertEqual(tries,attempt)
+                    if attempt < 5:
+                        self.assertIsNotNone(retry)
+                        self.assertIsNone(ref)
+                        conn.execute('UPDATE folder_jobs SET next_retry_at=now() WHERE id=%s',(job,))
+            self.assertIsNone(retry)
+            self.assertEqual(ref,str(job))
+            self.assertEqual(next((Path(root)/'images').glob('*.img')).read_bytes(),b'image')
+            self.assertTrue(self.file.exists())

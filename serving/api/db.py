@@ -50,7 +50,7 @@ def insert_inference(conn, record, created_at=None):
         """
         INSERT INTO inference_requests
             (id, user_id, filename, model_choice, prediction, total_latency_ms, created_at)
-        VALUES (%s, %s, %s, %s, %s, %s, COALESCE(%s::timestamptz, CURRENT_TIMESTAMP))
+        VALUES (%s, %s, %s, %s, %s, %s, COALESCE(%s::timestamptz, clock_timestamp()))
         """,
         (
             record["id"],
@@ -168,7 +168,7 @@ def finalize_inference_review(request_id, user_id, label, defect_type, boxes):
             """
             UPDATE inference_requests
                SET review_status = 'finalized', reviewed_label = %s,
-                   reviewed_at = CURRENT_TIMESTAMP, reviewed_defect_type = %s, reviewed_boxes = %s
+                   reviewed_at = clock_timestamp(), reviewed_defect_type = %s, reviewed_boxes = %s
              WHERE id = %s AND user_id = %s
              RETURNING review_status, reviewed_label, reviewed_at, reviewed_defect_type, reviewed_boxes
             """,
@@ -198,13 +198,14 @@ def list_history_workers(conn):
 def list_inference_requests(conn, user_id, role, *, filename=None, prediction=None,
                             start=None, end=None, offset=0, limit=50, worker_id=None,
                             reviewed=None, anomaly_min=None, anomaly_max=None,
-                            confidence_min=None, confidence_max=None, lot_id=None):
+                            confidence_min=None, confidence_max=None, lot_id=None, request_id=None):
     model_joins = """
             LEFT JOIN detector_results AS d ON d.request_id = r.id
             LEFT JOIN classifier_results AS c ON c.request_id = r.id
     """
     conditions = """
             WHERE r.review_status IN ('not_required', 'finalized')
+              AND (%(request_id)s::uuid IS NULL OR r.id=%(request_id)s::uuid)
               AND (%(lot_id)s::uuid IS NULL OR r.lot_id=%(lot_id)s::uuid)
               AND (%(role)s = 'admin' OR r.user_id = %(user_id)s)
               AND (%(worker_id)s::bigint IS NULL OR r.user_id = %(worker_id)s::bigint)
@@ -222,7 +223,7 @@ def list_inference_requests(conn, user_id, role, *, filename=None, prediction=No
               AND (%(end)s::timestamptz IS NULL OR r.created_at < %(end)s)
     """
     params = dict(
-        role=role, user_id=user_id, worker_id=worker_id, filename=filename, lot_id=lot_id,
+        role=role, user_id=user_id, worker_id=worker_id, filename=filename, lot_id=lot_id, request_id=request_id,
         prediction=prediction, start=start, end=end, offset=offset, limit=limit,
         reviewed=reviewed, anomaly_min=anomaly_min, anomaly_max=anomaly_max,
         confidence_min=confidence_min, confidence_max=confidence_max,

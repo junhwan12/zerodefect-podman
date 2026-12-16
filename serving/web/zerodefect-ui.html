@@ -74,9 +74,9 @@
       </button><button aria-pressed="false" data-tab="training" hidden type="button" title="재학습" aria-label="재학습">
         <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7a8 8 0 0 0-14-1L3 9M3 3v6h6M4 17a8 8 0 0 0 14 1l3-3M15 15h6v6"/></svg>
         <span class="nav-text">재학습</span>
-      </button></section><section class="console-nav-group" aria-label="관리"><div class="sidebar-section-label">관리</div><button aria-pressed="false" data-tab="invite" hidden="" type="button" title="작업자 초대" aria-label="작업자 초대">
+      </button></section><section class="console-nav-group" aria-label="관리"><div class="sidebar-section-label">관리</div><button aria-pressed="false" data-tab="invite" hidden="" type="button" title="사용자 관리" aria-label="사용자 관리">
         <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M19 7v8M15 11h8"/></svg>
-        <span class="nav-text">작업자 초대</span>
+        <span class="nav-text">사용자 관리</span>
       </button></section></nav>
     <div class="sidebar-footer">
       <span class="sidebar-role-badge" id="sidebar-role-badge">OPERATOR</span>
@@ -427,6 +427,9 @@
         <h3 id="lot-detail-title">Lot 상세</h3><p id="lot-detail-summary"></p>
         <progress id="lot-progress" max="100" value="0" aria-label="Lot 확정 검사 진행률"></progress>
         <div class="row"><button type="button" id="lot-use" class="secondary">이 Lot으로 검사</button><button type="button" id="lot-history" class="secondary">검사 이력에서 보기</button><button type="button" id="lot-chat" class="secondary">현장 소통 열기</button></div>
+        <p class="hint">PostgreSQL 검사 이력·검토 대기열 · 선택한 LOT에서 10초마다 갱신</p>
+        <p id="lot-updated" role="status"></p>
+        <div id="folder-panel"></div>
         <p id="lot-members" class="hint"></p>
         <form id="lot-line-form" hidden><label for="lot-line-change">생산 라인 변경</label><select id="lot-line-change" name="line_id"><option value="">미지정</option></select><button type="submit">라인 연결 저장</button></form>
         <form id="lot-member-form" hidden><h4>사용자 배정</h4><div class="lot-form-grid">
@@ -439,7 +442,8 @@
           <label for="lot-action">작업</label><select id="lot-action" name="action"><option value="CLOSE">검사 마감</option><option value="OPEN">검사 재개</option><option value="HOLD">출하 보류</option><option value="REJECTED">출하 불가</option><option value="RELEASED">출하 승인</option></select>
           <label for="lot-reason">변경 사유</label><textarea id="lot-reason" name="reason" maxlength="1000" required></textarea><button type="submit">판정 적용</button>
         </form>
-        <h4>Lot 검사 기록</h4><div class="workspace-table-scroll"><table class="workspace-table"><thead><tr><th scope="col">파일 / 요청 ID</th><th scope="col">판정</th><th scope="col">검토 상태</th><th scope="col">시각</th></tr></thead><tbody id="lot-inspections"></tbody></table></div>
+        <h4>LOT 검사 이력</h4>
+        <p class="hint">수동·자동 검사 결과와 검토 상태입니다. 진행률은 전체 확정 건수 ÷ 목표 수량입니다. 작업자는 본인 기록만 볼 수 있습니다.</p><div class="workspace-table-scroll"><table class="workspace-table"><thead><tr><th scope="col">파일 / 요청 ID</th><th scope="col">판정</th><th scope="col">검토 상태</th><th scope="col">시각</th></tr></thead><tbody id="lot-inspections"></tbody></table></div>
         <div class="row"><button type="button" id="lot-inspections-prev" class="secondary">이전 기록</button><button type="button" id="lot-inspections-next" class="secondary">다음 기록</button></div>
         <div id="lot-events-panel" hidden><h4>관리 · 출하 이력</h4><ul id="lot-events"></ul><button type="button" id="lot-events-more" class="secondary" hidden>이전 이력 더 보기</button></div>
       </section>
@@ -457,10 +461,26 @@
       <div id="lines-overview"></div><p class="hint">기존 미지정 Lot은 Lot 관리에서 라인을 연결하세요. 라인별로 검사 건수를 집계합니다.</p>
     </section>
 
-    <!-- 작업자 초대 -->
+    <!-- 사용자 관리 -->
     <section class="card" hidden="" id="panel-invite">
-      <h2>작업자 초대</h2>
+      <h2>사용자 관리</h2>
+      <div id="user-overview" hidden>
+        <p id="review-warning" role="alert" class="error" hidden></p>
+        <div class="admin-metrics" id="user-metrics"></div>
+        <p class="hint">활성 세션은 만료 전 세션 수입니다. 현재 접속 인원과 다를 수 있습니다.</p>
+        <div class="admin-tools">
+          <h3>사용자 현황</h3>
+          <input type="search" id="user-search" aria-label="사용자 검색" placeholder="계정, 조직, 라인 검색">
+          <select id="user-role" aria-label="역할 필터"><option value="">전체 역할</option><option>관리자</option><option>작업자</option></select>
+        </div>
+        <p role="status" id="user-feedback"></p>
+        <table class="workspace-table" aria-label="사용자 현황">
+          <thead><tr><th>계정</th><th>역할</th><th>소속 조직</th><th>라인</th><th>계정 상태</th><th>마지막 로그인</th></tr></thead>
+          <tbody id="user-rows"></tbody>
+        </table>
+      </div>
       <form hidden="" id="invite-form">
+        <h3>작업자 초대 발급</h3>
         <label for="invite-email">초대할 작업자 이메일</label>
         <input id="invite-email" name="email" required="" type="email"/>
         <button type="submit">초대 링크 발급</button>
@@ -475,7 +495,7 @@
       <div class="workspace-header">
         <div>
           <h2 id="workspace-title">인프라 상태</h2>
-          <p class="hint">등록된 Kubernetes namespace를 자동 조회합니다. 생산 라인과 다른 인프라 범위입니다.</p>
+          <p class="hint">Kubernetes API · 탭 진입 및 새로고침 시 조회</p>
         </div>
         <button type="button" id="workspace-refresh" class="secondary">새로고침</button>
       </div>
@@ -485,6 +505,19 @@
       </div>
       <div id="workspace-list" class="workspace-selector" hidden aria-label="작업장 목록"></div>
       <p id="workspace-status" role="status"></p>
+      <section aria-label="저장 공간">
+        <h3>저장 공간</h3>
+        <p class="hint">API 컨테이너의 파일시스템 가용량 / 전체 용량 · 탭 진입 및 새로고침 시 조회 · 다른 파일과 공간을 공유합니다.</p>
+        <div id="storage-metrics" class="admin-metrics"></div>
+        <p id="storage-status" role="status"></p>
+      </section>
+      <h3>클러스터 리소스</h3>
+      <div id="workspace-metrics" class="admin-metrics"></div>
+      <div class="admin-tools">
+        <h3>리소스</h3>
+        <input type="search" id="resource-search" aria-label="리소스 검색" placeholder="이름, 종류, 노드, 이미지 검색">
+        <select id="resource-filter" aria-label="상태 필터"><option value="">전체 상태</option></select>
+      </div>
       <div class="workspace-data-layout">
         <div id="workspace-resources"></div>
         <aside id="workspace-detail" class="workspace-detail" aria-labelledby="workspace-detail-title">
@@ -511,8 +544,10 @@
       <h3>AI 응답</h3><p class="hint">권한 있는 Lot·검사 기록의 텍스트를 설명합니다. 이미지 재판정·출하 승인·명령 실행은 하지 않습니다.</p>
       <label for="ai-lot">참고 Lot (선택)</label><select id="ai-lot"><option value="">현재 화면의 일반 설명</option></select>
       <label for="ai-request">검사 요청 ID (선택)</label><input id="ai-request" maxlength="36">
+      <button type="button" class="secondary" id="ai-evidence">근거 자료 조회</button>
+      <p id="ai-facts" class="hint" aria-live="polite"></p>
       <div id="ai-messages" aria-label="AI 대화"></div>
-      <form id="ai-chat-form"><label for="ai-question">질문</label><textarea id="ai-question" maxlength="1500" required></textarea><button type="submit" id="ai-send">질문 전송</button></form>
+      <form id="ai-chat-form"><label for="ai-question">질문</label><textarea id="ai-question" placeholder="LOT 진행률, 검사 결과, 재검토 대기, 자동 검사 실패를 설명해 주세요." maxlength="1500" required></textarea><button type="submit" id="ai-send">질문 전송</button></form>
       <button type="button" id="ai-clear" class="secondary">대화 지우기</button><p id="ai-status" role="status"></p>
     </section>
     <section class="aux-card">

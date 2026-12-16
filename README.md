@@ -238,11 +238,8 @@ Web 프록시 기준 `POST /api/automation/jobs/{job_id}/submit`, `GET /api/auto
 
 ### 검사 이미지 사본 보관
 
-- 복원한 STAGE DB는 기존 스키마를 대조해 누락된 SQL만 순서대로 적용한다. LOT·생산라인·폴더가 이미 있는 버전 015에는 `deploy/podman/db/init/sql/016_inspection_images.sql`만 소유 역할로 적용한다. 빈 DB용 초기화 스크립트는 복원 DB에서 실행하지 않는다.
-- API와 정리 작업에 동일한 별도 영속 볼륨을 마운트하고 기존 절대 경로를 `INSPECTION_IMAGE_ROOT`로 지정한다. 미설정 시 저장은 꺼진다. `FOLDER_INPUT_ROOT`는 별도 읽기 경로로 유지한다. 원본과 보관 볼륨을 다른 경로로 중복 마운트하지 않는다.
-- API 작업 디렉터리에서 먼저 `python -m image_retention`으로 삭제 후보 ID를 조회한다. 확인한 ID만 `python -m image_retention --apply UUID [UUID ...]`로 전달한다. 자동 삭제 일정은 기본으로 등록하지 않는다.
-- 저장·검사·재검토 완료 중 가장 늦은 시점부터 최종 정상 10분, 불량 120분을 적용한다. 미처리·재검토 대기·취소 건과 `inspection_images.retraining_target=true`인 사본은 보존한다. 재학습 선정 시 이 플래그를 설정해야 한다.
-- 삭제 시 상태와 해시를 다시 확인한다. 검사 이력과 NFS 원본은 유지한다. 트랜잭션 중단으로 DB에 등록되지 않은 사본은 자동 정리 대상에서 제외되므로 별도로 대조한다.
+복원 DB는 기존 스키마를 대조해 누락된 016, 017 SQL만 순차 적용한다. 빈 DB용 초기화 스크립트를 재실행하지 않는다.
+DEV는 [이미지 보관 및 자동 정리 절차](docs/dev-ai-retention.md)에 따라 실행한다. STAGE 적용은 별도 검증이 필요하다.
 
 <a id="delivery"></a>
 ## 3. 빌드와 배포

@@ -1,5 +1,6 @@
 """NFS/로컬 폴더 폴링. 입력을 삭제하지 않으며 DB에서 재시작·다중 API 중복을 방지한다."""
 import asyncio
+from datetime import datetime, timezone
 import hashlib
 import io
 import logging
@@ -117,7 +118,7 @@ async def process_file(db, predict, root, source, filename, signature):
                 state='REVIEW' if result.get('review_required') else 'COMPLETED'
                 conn.execute('INSERT INTO folder_jobs(id,source_id,filename,content_sha256,status,attempts,response) '
                     'VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(source_id,filename,content_sha256) DO UPDATE '
-                    'SET status=excluded.status,attempts=excluded.attempts,response=excluded.response,error=NULL,next_retry_at=NULL,updated_at=now()',
+                    'SET status=excluded.status,attempts=excluded.attempts,response=excluded.response,error=NULL,next_retry_at=NULL,updated_at=clock_timestamp()',
                     (job_id,source['id'],filename,digest,state,attempts,Jsonb(result)))
                 conn.commit()
                 log.info('폴더 검사 저장: source=%s job=%s state=%s inspection=%s',source['id'],job_id,state,result.get('id'))
@@ -126,11 +127,28 @@ async def process_file(db, predict, root, source, filename, signature):
                 conn.rollback()
                 message=str(exc.detail) if isinstance(exc,HTTPException) else '검사 처리 실패. API 로그를 확인하세요.'
                 log.exception('폴더 검사 실패: source=%s job=%s',source['id'],job_id)
-                conn.execute('INSERT INTO folder_jobs(id,source_id,filename,content_sha256,status,attempts,error,next_retry_at) '
-                    "VALUES(%s,%s,%s,%s,'FAILED',%s,%s,now()+interval '30 seconds') "
+                # A terminal failure has no inference request. Use the job UUID
+                # for its own independently verifiable failure copy.
+                failure_copy = None
+                conn.execute('SELECT 1')  # outer transaction, inner savepoint for copy errors
+                if attempts >= 5 and os.getenv('INSPECTION_IMAGE_ROOT'):
+                    try:
+                        from retention_policy import store_copy
+                        with conn.transaction():
+                            prior = one(conn, 'SELECT content_sha256, deleted_at FROM inspection_images '
+                                        'WHERE request_id=%s FOR UPDATE', (job_id,))
+                            if prior is None:
+                                store_copy(db, conn, job_id, data)
+                            elif prior['content_sha256'] != digest or prior['deleted_at']:
+                                raise ValueError('failure copy mismatch')
+                            failure_copy = Jsonb({'failure_copy_id': str(job_id)})
+                    except Exception:
+                        log.exception('최종 실패 사본 저장 불가 · 원본 보호 job=%s', job_id)
+                conn.execute('INSERT INTO folder_jobs(id,source_id,filename,content_sha256,status,attempts,error,next_retry_at,response) '
+                    "VALUES(%s,%s,%s,%s,'FAILED',%s,%s,CASE WHEN %s < 5 THEN clock_timestamp()+interval '30 seconds' END,%s) "
                     'ON CONFLICT(source_id,filename,content_sha256) DO UPDATE SET attempts=excluded.attempts,error=excluded.error,'
-                    'next_retry_at=excluded.next_retry_at,updated_at=now()',
-                    (job_id,source['id'],filename,digest,attempts,message[:400]))
+                    'next_retry_at=excluded.next_retry_at,response=excluded.response,updated_at=clock_timestamp()',
+                    (job_id,source['id'],filename,digest,attempts,message[:400],attempts,failure_copy))
                 conn.commit()
         finally:
             conn.rollback()
@@ -147,6 +165,8 @@ async def run_folder_worker(app,db,predict):
                 root=root_path()
                 rows=await asyncio.to_thread(sources,db)
                 batch=await asyncio.to_thread(candidates,root,rows,seen,time.monotonic())
+                app.state.folder_scan_at = datetime.now(timezone.utc)
+                app.state.folder_scan_error = None
                 for source,name,signature in batch:
                     try:
                         completed=await process_file(db,predict,root,source,name,signature)
@@ -155,7 +175,9 @@ async def run_folder_worker(app,db,predict):
                     except (OSError,ValueError):
                         log.warning('입력 파일이 변경되었거나 접근할 수 없음: source=%s',source['id'])
         except asyncio.CancelledError:raise
-        except Exception:log.exception('폴더 검사 워커: 설정·DB·마운트 확인 필요')
+        except Exception:
+            app.state.folder_scan_error = '자동 검사 오류 · 입력 마운트와 DB 및 API 로그를 확인하세요.'
+            log.exception('폴더 검사 워커: 설정·DB·마운트 확인 필요')
         await asyncio.sleep(2)
 
 
@@ -174,9 +196,28 @@ def install_folder_routes(app,db,get_current_user):
             rows=many(conn,'SELECT * FROM folder_sources WHERE lot_id=%s ORDER BY created_at',(lot_id,)) if lot['can_manage'] else many(conn,'SELECT * FROM folder_sources WHERE lot_id=%s AND user_id=%s AND line_id=%s',(lot_id,user[0],lot['line_id']))
             result=[]
             for row in rows:
-                jobs=many(conn,'SELECT id,filename,status,attempts,error,updated_at FROM folder_jobs WHERE source_id=%s ORDER BY updated_at DESC LIMIT 20',(row['id'],))
-                result.append({**describe(row),'jobs':jobs})
-            return {'worker_enabled':os.getenv('FOLDER_WATCH_ENABLED','').lower()=='true','items':result}
+                jobs = many(conn, """
+                    SELECT id, filename, status, attempts, error, updated_at,
+                           response->>'id' AS request_id,
+                           count(*) FILTER (WHERE status='COMPLETED') OVER () AS completed,
+                           count(*) FILTER (WHERE status='FAILED') OVER () AS failed,
+                           count(*) FILTER (WHERE status='REVIEW') OVER () AS review
+                    FROM folder_jobs WHERE source_id=%s
+                    ORDER BY updated_at DESC, id DESC LIMIT 20
+                """, (row['id'],))
+                counts = {key: jobs[0][key] if jobs else 0 for key in ('completed','failed','review')}
+                for job in jobs:
+                    for key in counts:
+                        del job[key]
+                source = describe(row)
+                folder = Path(source['input_directory'])
+                result.append({**source, 'jobs': jobs, 'counts': counts,
+                               'directory_present': not folder.is_symlink() and folder.is_dir(),
+                               'last_processed_at': jobs[0]['updated_at'] if jobs else None})
+            return {'worker_enabled': os.getenv('FOLDER_WATCH_ENABLED','').lower() == 'true',
+                    'last_scan_at': getattr(app.state, 'folder_scan_at', None),
+                    'scan_error': getattr(app.state, 'folder_scan_error', None),
+                    'items': result}
 
     @app.post('/lots/{lot_id}/folder-sources',status_code=201)
     def create_source(lot_id:UUID,user=Depends(get_current_user)):

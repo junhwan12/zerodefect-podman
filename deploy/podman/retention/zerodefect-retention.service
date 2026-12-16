@@ -1,0 +1,10 @@
+[Unit]
+Description=ZeroDefect DEV verified image retention
+After=network-online.target remote-fs.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStartPre=/usr/bin/findmnt -M /mnt/zerodefect-input -t nfs,nfs4 -S 10.250.251.52:/srv/nfs/zerodefect-input
+StandardInput=file:/usr/local/libexec/zerodefect/retention_batch.py
+ExecStart=/usr/bin/flock -n /run/zerodefect-retention.lock /usr/bin/podman exec -i --workdir /app zerodefect-dev-api_api_1 python - --apply

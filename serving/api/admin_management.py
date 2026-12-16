@@ -34,6 +34,35 @@ def page(rows, columns, limit):
 
 
 def install_admin_routes(app, db, get_current_user):
+    @app.get("/admin/user-overview")
+    def user_overview(response: Response, user=Depends(get_current_user)):
+        with db.connect_db() as conn, conn.transaction():
+            require_platform(conn, user[0])
+            rows = conn.execute("""
+                SELECT u.email, u.role,
+                    EXISTS (SELECT FROM platform_admins p WHERE p.user_id=u.id AND p.is_active),
+                    ARRAY(SELECT o.name FROM organization_memberships m
+                          JOIN organizations o ON o.id=m.organization_id
+                          WHERE m.user_id=u.id AND m.is_active AND o.is_active ORDER BY o.name),
+                    ARRAY(SELECT l.name FROM line_memberships m
+                          JOIN production_lines l ON l.id=m.line_id
+                          WHERE m.user_id=u.id AND m.is_active AND l.is_active ORDER BY l.name)
+                FROM users u ORDER BY u.id
+            """).fetchall()
+            overdue = conn.execute("""
+                SELECT count(*) FROM (
+                    SELECT request_id FROM inference_review_queue
+                    WHERE cancelled_at IS NULL AND created_at < now() - interval '7 days'
+                    UNION
+                    SELECT id FROM inference_requests
+                    WHERE review_status='pending' AND created_at < now() - interval '7 days'
+                ) pending
+            """).fetchone()[0]
+            sessions = conn.execute("SELECT count(*) FROM sessions WHERE expires_at > now()").fetchone()[0]
+        response.headers["Cache-Control"] = "no-store"
+        keys = ("email", "role", "platform_admin", "organizations", "lines")
+        return {"items": [dict(zip(keys, row)) for row in rows], "active_sessions": sessions, "overdue_reviews": overdue}
+
     @app.get("/admin/accounts")
     def list_accounts(response: Response, after_id: int = Query(0, ge=0, le=9223372036854775807),
                       limit: int = Query(50, ge=1, le=100), user=Depends(get_current_user)):

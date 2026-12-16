@@ -33,6 +33,16 @@ def route_request(route):
             "platform_admin": True
         })
 
+    if path == "/api/admin/user-overview":
+        return route.fulfill(json={"active_sessions": 3, "items": [
+            {"email": role+"@example.invalid", "role": role, "organizations": ["QA"], "lines": []}
+            for role in ("admin", "worker")
+        ]})
+
+    if path == "/api/admin/storage":
+        return route.fulfill(json={"input": {"total": 2147483648, "available": 1073741824},
+                                   "copies": {"error": "마운트 확인 필요"}})
+
     if path == "/api/admin/workspaces":
         if state["unauthorized"] == "list":
             return route.fulfill(status=401, json={})
@@ -105,11 +115,19 @@ try:
             "test-admin"
         )
 
+        page.locator('[data-tab="invite"]').click()
+        expect(page.locator("#user-rows tr")).to_have_count(2)
+        page.select_option("#user-role", label="작업자")
+        expect(page.locator("#user-rows tr")).to_have_count(1)
+        page.fill("#user-search", "admin")
+        expect(page.locator("#user-rows tr")).to_have_count(0)
         page.locator('[data-tab="workspaces"]').click()
 
         resources = page.locator("#workspace-resources")
 
         expect(resources).to_contain_text("test-api")
+        expect(page.locator("#storage-metrics")).to_contain_text("1.00 GiB / 2.00 GiB")
+        expect(page.locator("#storage-metrics")).to_contain_text("마운트 확인 필요")
         expect(resources).to_contain_text(
             "연결 시간 초과 (HTTP 504)"
         )
@@ -129,6 +147,11 @@ try:
             page.locator("#workspace-detail-fields")
         ).to_contain_text("test-api")
 
+        page.select_option("#resource-filter", label="Ready")
+        page.fill("#resource-search", "missing")
+        expect(resources).to_contain_text("조건에 맞는 리소스가 없습니다.")
+        page.fill("#resource-search", "test-api")
+        expect(resources.locator(".workspace-resource-select")).to_have_count(1)
         print("PASS: Workspace resource detail")
 
         page.locator('[data-tab="inspect"]').click()

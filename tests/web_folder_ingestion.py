@@ -20,7 +20,8 @@ source = {
     "line_id": 1,
     "enabled": True,
     "input_directory": "/folder-input/source-1",
-    "jobs": []
+    "counts": {"completed": 24, "failed": 1, "review": 2},
+    "jobs": [{"status": "COMPLETED", "filename": "test.png", "attempts": 1, "request_id": "result-1"}]
 }
 
 requests = []
@@ -113,6 +114,10 @@ try:
         )
 
         expect(stop).to_be_visible()
+        expect(page.locator("#folder-sources")).to_contain_text("완료 24 · 검토 이관 2 · 실패 1")
+        page.evaluate("window.addEventListener('lot-history-filter', e => window.result = e.detail)")
+        page.get_by_role("button", name="검사 결과 보기").click()
+        assert page.evaluate("window.result") == {"lotId": "lot-1", "requestId": "result-1"}
         stop.click()
 
         resume = page.get_by_role(

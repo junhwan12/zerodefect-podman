@@ -32,8 +32,8 @@
       hint: "이상치 탐지 및 결함 분류 모델 재학습을 실행하고 MLflow 버전 등록을 관리합니다.",
     },
     invite: {
-      title: "작업자 초대",
-      hint: "신규 작업자 계정을 등록할 수 있는 일회용 초대 링크를 발급합니다.",
+      title: "사용자 관리",
+      hint: "사용자 현황을 확인하고 일회용 초대 링크를 발급합니다.",
     },
     workspaces: {
       title: "인프라 상태",
@@ -71,6 +71,7 @@
   let selectedMonitorView = "worker";
 
   function canOpenTab(name) {
+    if (name === "invite") return currentPlatformAdmin || currentRole === "admin";
     if (name === "workspaces") return currentPlatformAdmin;
     if (name === "inspect" || name === "history" || name === "lots" || name === "lines") return true;
     if (name === "monitor") return currentRole === "worker" || currentRole === "admin";
@@ -78,6 +79,73 @@
   }
 
   const training = window.ZeroDefectTraining.create();
+  const element = id => document.getElementById(id);
+  let users = [];
+  let userRequest;
+
+  function renderUsers() {
+    const query = element("user-search").value.trim().toLowerCase();
+    const role = element("user-role").value;
+    const body = element("user-rows");
+    body.replaceChildren();
+    for (const user of users) {
+      const fields = [user.email, user.label, user.organizations.join(", "), user.lines.join(", "), null, null];
+      if ((role && role !== user.label) || !fields.join(" ").toLowerCase().includes(query)) continue;
+      const row = body.insertRow();
+      fields.forEach((value, i) => {
+        const cell = row.insertCell();
+        cell.dataset.label = body.closest("table").tHead.rows[0].cells[i].textContent;
+        cell.textContent = value || "—";
+      });
+    }
+    element("user-feedback").textContent = body.rows.length ? "" : "조건에 맞는 사용자가 없습니다.";
+  }
+
+  function resetUsers() {
+    userRequest?.abort();
+    users = [];
+    element("user-overview").hidden = true;
+    element("user-rows").replaceChildren();
+    element("user-metrics").replaceChildren();
+    element("review-warning").hidden = true;
+    element("user-search").value = element("user-role").value = "";
+  }
+
+  async function loadUsers() {
+    element("user-overview").hidden = false;
+    const feedback = element("user-feedback");
+    feedback.textContent = "사용자 조회 중…";
+    userRequest = new AbortController();
+    const {signal} = userRequest;
+    try {
+      const response = await window.ZeroDefectApi.request("/api/admin/user-overview", {signal, cache:"no-store"});
+      if (signal.aborted || window.ZeroDefectApi.notifySessionExpired(response)) return;
+      if (!response.ok) throw new Error(response.status === 403 ? "사용자 조회 권한이 없습니다." : "사용자 조회 실패");
+      const data = await response.json();
+      if (signal.aborted) return;
+      const warning = element("review-warning");
+      warning.hidden = !(data.overdue_reviews > 0);
+      warning.textContent = warning.hidden ? "" : "7일 초과 재검토 대기 " + data.overdue_reviews + "건 · 최종 판정 전까지 이미지를 보호합니다.";
+      users = data.items.map(user => ({...user, label: user.role === "admin" || user.platform_admin ? "관리자" : "작업자"}));
+      const admins = users.filter(user => user.label === "관리자").length;
+      for (const [label, value] of [["전체 사용자", users.length], ["관리자", admins],
+          ["작업자", users.length - admins], ["활성 세션", data.active_sessions]]) {
+        const card = document.createElement("div");
+        const count = document.createElement("strong");
+        count.textContent = value ?? "—";
+        card.append(label, count);
+        element("user-metrics").append(card);
+      }
+      renderUsers();
+    } catch (error) {
+      if (!signal.aborted) feedback.textContent = error.message;
+    }
+  }
+
+  for (const id of ["user-search", "user-role"]) {
+    element(id).addEventListener("input", () => { if (users.length) renderUsers(); });
+  }
+  window.addEventListener("console-session-reset", resetUsers);
 
   function resetMonitoring() {
     selectedMonitorView = "worker";
@@ -118,6 +186,8 @@
     }
     updateAuxTabContext(name);
     window.dispatchEvent(new CustomEvent("console-tab-changed", {detail: {name}}));
+    resetUsers();
+    if (name === "invite" && currentPlatformAdmin) loadUsers();
     if (name === "workspaces") workspaces.load();
     else workspaces.reset();
     if (name === "monitor") showMonitorView(selectedMonitorView);

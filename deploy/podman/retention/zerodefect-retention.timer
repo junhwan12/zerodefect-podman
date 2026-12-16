@@ -1,0 +1,10 @@
+[Unit]
+Description=Check DEV retention every five minutes
+
+[Timer]
+OnActiveSec=20s
+OnUnitActiveSec=5min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

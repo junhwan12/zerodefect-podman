@@ -27,7 +27,8 @@ for name in \
   013_lots_communication.sql \
   014_production_lines.sql \
   015_folder_ingestion.sql \
-  016_inspection_images.sql
+  016_inspection_images.sql \
+  017_retention_events.sql
 do
   PGPASSWORD="$APP_DB_PASSWORD" \
     psql -h /var/run/postgresql -U mlflow -d inference \

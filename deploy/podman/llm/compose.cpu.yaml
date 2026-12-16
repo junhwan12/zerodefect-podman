@@ -1,0 +1,31 @@
+name: zerodefect-dev-llm
+services:
+  ollama:
+    container_name: zerodefect-llm
+    image: docker.io/library/python:3.11-slim
+    command: ["/opt/ollama/bin/ollama", "serve"]
+    restart: unless-stopped
+    cpus: 1.5
+    mem_limit: 1800m
+    pids_limit: 128
+    environment:
+      LD_LIBRARY_PATH: /opt/ollama/lib/ollama
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: 60s
+    volumes:
+      - /opt/zerodefect-llm/ollama-0.40.22:/opt/ollama:ro,Z
+      - ollama-models:/root/.ollama
+    networks:
+      dev:
+        aliases: [ollama]
+networks:
+  dev:
+    external: true
+    name: zerodefect-dev-net
+volumes:
+  ollama-models:
+    external: true
+    name: zerodefect-ollama-models
