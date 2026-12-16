@@ -1,0 +1,162 @@
+from pathlib import Path
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+web = Path("serving/web").resolve()
+
+server = ThreadingHTTPServer(
+    ("127.0.0.1", 0),
+    partial(SimpleHTTPRequestHandler, directory=str(web))
+)
+
+Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
+
+errors = []
+
+def route_request(route):
+    req = route.request
+    path = urlsplit(req.url).path
+
+    if not req.url.startswith(base + "/"):
+        return route.abort()
+
+    if path == "/api/auth/me":
+        return route.fulfill(json={
+            "id": 1,
+            "account_name": "test-admin",
+            "role": "admin",
+            "platform_admin": True
+        })
+
+    if path == "/api/admin/workspaces":
+        return route.fulfill(json={
+            "items": [
+                {"id": "test-a", "namespace": "test-a"},
+                {"id": "test-b", "namespace": "test-b"}
+            ]
+        })
+
+    if path == "/api/admin/workspaces/test-a/status":
+        return route.fulfill(json={
+            "resources": {
+                "deployments": [
+                    {"name": "test-api", "ready": 1, "desired": 1}
+                ],
+                "pods": [],
+                "services": [],
+                "persistentvolumeclaims": []
+            }
+        })
+
+    if path == "/api/admin/workspaces/test-b/status":
+        return route.fulfill(status=504, json={})
+
+    if path.startswith("/api/"):
+        return route.abort()
+
+    if req.resource_type == "script":
+        if Path(path).name not in (
+            "api-client.js", "session.js"
+        ):
+            return route.abort()
+
+    route.continue_()
+
+
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+
+        page = browser.new_page(
+            viewport={"width": 1920, "height": 1080}
+        )
+
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", route_request)
+        page.goto(base + "/zerodefect-ui.html")
+
+        expect(page.locator("#account-name")).to_have_text(
+            "test-admin"
+        )
+
+        page.locator('[data-tab="workspaces"]').click()
+
+        resources = page.locator("#workspace-resources")
+
+        expect(resources).to_contain_text("test-api")
+        expect(resources).to_contain_text(
+            "연결 시간 초과 (HTTP 504)"
+        )
+
+        expect(page.locator("#workspace-status")).to_have_text(
+            "전체 2개 · 성공 1 · 실패 1"
+        )
+
+        print("PASS: Workspace resource lookup")
+        print("PASS: Partial failure and HTTP 504 feedback")
+
+        page.locator(
+            ".workspace-resource-select"
+        ).first.click()
+
+        expect(
+            page.locator("#workspace-detail-fields")
+        ).to_contain_text("test-api")
+
+        print("PASS: Workspace resource detail")
+
+        page.locator('[data-tab="inspect"]').click()
+
+        page.evaluate("""
+            () => {
+                const original = window.fetch;
+
+                window.fetch = function(url, options) {
+                    if (url === '/api/admin/workspaces') {
+                        window.__workspaceSignal = options.signal;
+
+                        return new Promise((resolve, reject) => {
+                            options.signal.addEventListener(
+                                'abort',
+                                () => reject(options.signal.reason),
+                                {once: true}
+                            );
+                        });
+                    }
+
+                    return original.call(this, url, options);
+                };
+            }
+        """)
+
+        page.locator('[data-tab="workspaces"]').click()
+
+        page.wait_for_function(
+            "() => Boolean(window.__workspaceSignal)"
+        )
+
+        page.locator('[data-tab="inspect"]').click()
+
+        assert page.evaluate(
+            "window.__workspaceSignal.aborted"
+        )
+
+        expect(resources.locator(".infrastructure-card")).to_have_count(0)
+
+        print("PASS: Workspace request cancelled on tab change")
+        print("PASS: Workspace UI reset")
+
+        assert not errors, errors
+
+        page.unroute_all(behavior="wait")
+        browser.close()
+
+finally:
+    server.shutdown()
+    server.server_close()
+
+print("WORKSPACE TEST PASSED")

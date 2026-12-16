@@ -192,7 +192,7 @@
   async function fetchWorkspaceData(path, controller) {
     const timer = setTimeout(() => controller.abort("timeout"), 45000);
     try {
-      const response = await fetch(path, {cache: "no-store", signal: controller.signal});
+      const response = await window.ZeroDefectApi.request(path, {cache: "no-store", signal: controller.signal});
       if (!response.ok) {
         const message = response.status === 401 ? "세션이 만료됐습니다. 다시 로그인하세요." :
           response.status === 403 ? "작업장 조회 권한이 없습니다." :
@@ -247,8 +247,8 @@
           const {item,feedback,content}=queue.shift();feedback.textContent="Kubernetes 조회 중…";
           // Each target gets its own request deadline; cancel all on session/tab reset.
           try {
-            const response=await fetch(`/api/admin/workspaces/${encodeURIComponent(item.id)}/status`,{
-              cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(45000)])});
+            const response=await window.ZeroDefectApi.request(`/api/admin/workspaces/${encodeURIComponent(item.id)}/status`,{
+              cache:"no-store",signal:controller.signal,timeoutMs:45000});
             if(generation!==workspaceGeneration)return;
             if(response.status===401){window.dispatchEvent(new Event("inspection-session-expired"));return;}
             if(!response.ok)throw new Error(response.status===504 ? "연결 시간 초과 (HTTP 504) · DEV에서 Kubernetes API 경로 확인 필요" : `조회 실패 (HTTP ${response.status})`);
