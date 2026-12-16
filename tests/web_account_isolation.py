@@ -43,11 +43,18 @@ def route_request(route):
     if path == "/api/auth/login":
         email = req.post_data_json["email"]
 
+        if email == "wrong@example.test":
+            return route.fulfill(status=401, json={})
+
         session["id"] = {
             "worker1@example.test": 1,
             "worker2@example.test": 2
         }[email]
 
+        return route.fulfill(json={})
+
+    if path == "/api/auth/logout":
+        session["id"] = None
         return route.fulfill(json={})
 
     if path == "/api/health":
@@ -179,6 +186,35 @@ try:
         page.evaluate("window.__originalPage = true")
 
         expire(page)
+
+        page.evaluate("""
+            window.__failedLoginExpirationEvents = 0;
+            window.addEventListener(
+                'inspection-session-expired',
+                () => window.__failedLoginExpirationEvents++
+            );
+        """)
+
+        page.locator("#login-email").fill("wrong@example.test")
+        page.locator("#login-password").fill("wrong-password")
+        page.locator('#login-form button[type="submit"]').click()
+
+        expect(page.locator("#login-status")).to_contain_text(
+            "이메일 또는 비밀번호가 올바르지 않습니다."
+        )
+
+        expect(
+            page.locator('#login-form button[type="submit"]')
+        ).to_be_enabled()
+
+        assert page.evaluate(
+            "window.__failedLoginExpirationEvents"
+        ) == 0
+
+        expect(page.locator("#inspection-screen")).to_be_hidden()
+
+        print("PASS: Invalid login does not trigger session refresh")
+
         login(page, 1)
 
         expect(images).to_have_count(1)
@@ -382,6 +418,22 @@ try:
 
         assert not errors, errors
 
+
+        assert not errors, errors
+
+        page.evaluate("window.__logoutPage = true")
+
+        page.locator("#logout-button").click()
+
+        expect(page.locator("#login-form")).to_be_visible()
+        expect(page.locator("#inspection-screen")).to_be_hidden()
+        expect(images).to_have_count(0)
+
+        assert page.evaluate(
+            "typeof window.__logoutPage === 'undefined'"
+        )
+
+        print("PASS: Logout clears inspection page context")
 
         assert not errors, errors
 

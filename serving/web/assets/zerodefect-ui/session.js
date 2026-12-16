@@ -746,7 +746,7 @@
     resetWorkspaces();
     document.querySelector('[data-tab="workspaces"]').hidden = true;
     document.getElementById("panel-workspaces").hidden = true;
-    const response = await fetch("/api/auth/me", {cache: "no-store"});
+    const response = await window.ZeroDefectApi.request("/api/auth/me", {cache: "no-store"});
     if (response.ok) {
       const user = await response.json();
 
@@ -839,7 +839,7 @@
     status.textContent = "";
 
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await window.ZeroDefectApi.request("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -878,7 +878,7 @@
     status.textContent = "";
 
     try {
-      const response = await fetch("/api/auth/invitations", {
+      const response = await window.ZeroDefectApi.request("/api/auth/invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: inviteForm.elements.email.value.trim() }),
@@ -907,7 +907,7 @@
     logoutStatus.textContent = "";
 
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const response = await window.ZeroDefectApi.request("/api/auth/logout", { method: "POST" });
       if (!response.ok) {
         throw new Error("로그아웃이 실패했습니다. 다시 시도하세요.");
       }
@@ -925,7 +925,7 @@
     registerStatus.textContent = "";
 
     try {
-      const response = await fetch("/api/auth/register", {
+      const response = await window.ZeroDefectApi.request("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
