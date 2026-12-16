@@ -316,7 +316,7 @@ function formatInspectionBox(box) {
         body: JSON.stringify(payload),
       });
       if (response.status === 401) {
-        window.dispatchEvent(new Event("inspection-session-expired"));
+        window.ZeroDefectApi.notifySessionExpired(response);
         throw new Error("세션이 만료되었습니다.");
       }
       const review = await response.json();
@@ -985,6 +985,7 @@ function formatInspectionBox(box) {
   function inspectionRequestError(response, message) {
     const error = new Error(message);
     error.httpStatus = response.status;
+    error.response = response;
     return error;
   }
 
@@ -1040,7 +1041,7 @@ function formatInspectionBox(box) {
       if (running || selectedModelChoice() !== choice) return;
       if (error.httpStatus === 401) {
         setInspectionServiceState("다시 로그인한 뒤 모델을 확인하세요.", "error");
-        window.dispatchEvent(new Event("inspection-session-expired"));
+        if (error.response) window.ZeroDefectApi.notifySessionExpired(error.response);
       } else {
         setInspectionServiceState(error.message, "connection");
       }
@@ -1170,7 +1171,7 @@ function formatInspectionBox(box) {
         const message = "다시 로그인한 뒤 검사 재개를 누르세요.";
         setInspectionServiceState(message, "error");
         setStatus(message, true);
-        window.dispatchEvent(new Event("inspection-session-expired"));
+        if (error.response) window.ZeroDefectApi.notifySessionExpired(error.response);
       } else if (!pauseRequested) {
         if (!resuming) inspectionBatch = null;
         setInspectionServiceState(error.message, "error");

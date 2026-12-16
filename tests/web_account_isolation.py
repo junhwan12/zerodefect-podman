@@ -415,6 +415,93 @@ try:
         print("PASS: Remaining inspection resumed after login")
         print("PASS: Delayed prediction did not cause duplicate request")
 
+        # Test stale HTTP 401 after same-account re-login.
+        page.unroute("**/api/predict", delayed_prediction)
+
+        page.reload()
+
+        expect(page.locator("#inspection-screen")).to_be_visible()
+        expect(images).to_have_count(0)
+
+        page.locator("#files").set_input_files([
+            {
+                "name": name,
+                "mimeType": "image/png",
+                "buffer": bytes(image)
+            }
+            for name in ("stale-a.png", "stale-b.png")
+        ])
+
+        expect(images).to_have_count(2)
+
+        for role in ("detector", "classifier"):
+            page.locator(f"#{role}-dropdown summary").click()
+            page.locator(
+                f"#{role}-options input[type=radio]"
+            ).first.check()
+
+        stale_requests = []
+        stale_routes = []
+
+        def stale_prediction(route):
+            stale_requests.append(route.request.method)
+
+            if len(stale_requests) == 1:
+                stale_routes.append(route)
+            else:
+                route.fulfill(json=result)
+
+        page.route("**/api/predict", stale_prediction)
+
+        with page.expect_request("**/api/predict"):
+            page.locator("#inspect-button").click()
+
+        expire(page)
+
+        assert len(stale_routes) == 1
+
+        login(page, 2)
+
+        expect(page.locator("#inspection-screen")).to_be_visible()
+
+        page.evaluate("""
+            window.__stalePredictionEvents = 0;
+
+            window.addEventListener(
+                'inspection-session-expired',
+                () => window.__stalePredictionEvents++
+            );
+        """)
+
+        stale_routes.pop().fulfill(
+            status=401,
+            json={"detail": "Previous session expired"}
+        )
+
+        resume = page.locator("#inspect-button")
+
+        expect(resume).to_have_text("검사 재개")
+        expect(resume).to_be_enabled()
+
+        assert page.evaluate(
+            "window.__stalePredictionEvents"
+        ) == 0
+
+        assert len(stale_requests) == 1
+
+        print("PASS: Stale prediction HTTP 401 ignored")
+        print("PASS: No unnecessary session refresh")
+
+        resume.click()
+
+        expect(normal).to_have_count(2)
+        expect(page.locator("#inspection-action")).to_be_hidden()
+
+        assert len(stale_requests) == 3
+
+        print("PASS: Failed prediction resumed after re-login")
+
+
 
         assert not errors, errors
 
