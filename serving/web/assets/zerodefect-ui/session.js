@@ -1080,7 +1080,7 @@
     workerField.hidden = false;
     workerSelect.replaceChildren(new Option("작업자 불러오는 중…", ""));
     try {
-      const response = await fetch("/api/inference/history/workers", { cache: "no-store" });
+      const response = await window.ZeroDefectApi.request("/api/inference/history/workers", { cache: "no-store" });
       if (!response.ok) throw new Error("작업자 목록 조회 실패");
       const { workers } = await response.json();
       if (!Array.isArray(workers)) throw new Error("작업자 목록 형식 오류");
@@ -1284,7 +1284,7 @@
     try {
       const params = new URLSearchParams(historyFilters);
       params.set("page", page);
-      const response = await fetch(`/api/inference/history?${params}`);
+      const response = await window.ZeroDefectApi.request(`/api/inference/history?${params}`);
       if (response.status === 401) throw new Error("다시 로그인해 주세요.");
       if (response.status === 422) throw new Error("검색 조건과 날짜 범위를 확인해 주세요.");
       if (!response.ok) throw new Error(`검사 이력 조회 실패 (${response.status})`);
