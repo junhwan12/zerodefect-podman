@@ -271,17 +271,3 @@ def list_inference_requests(conn, user_id, role, *, filename=None, prediction=No
         records = cur.fetchall()
         cur.execute("SELECT count(*) AS total FROM inference_requests AS r " + model_joins + conditions, params)
         return records, cur.fetchone()["total"]
-
-
-
-
-
-def persist_automatic_inference(conn, record, review_required):
-    # Do not swallow errors: the caller rolls back the job and its response too.
-    if review_required:
-        conn.execute(
-            "INSERT INTO inference_review_queue (request_id, user_id, payload) VALUES (%s, %s, %s)",
-            (record["id"], record["user_id"], Jsonb(record)),
-        )
-    else:
-        insert_inference(conn, record)

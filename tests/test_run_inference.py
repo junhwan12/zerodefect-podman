@@ -1,3 +1,4 @@
+from uuid import UUID
 import sys
 import time
 import unittest
@@ -48,7 +49,6 @@ class InferenceTests(unittest.TestCase):
             user_id=1,
             filename="test.png",
             started_at=time.perf_counter(),
-            automation_job_id="test-job",
         )
 
     def execute(self):
@@ -73,7 +73,7 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual(response["prediction"], "defect")
         self.assertEqual(response["defect_type"], "brown")
         self.assertFalse(response["review_required"])
-        self.assertEqual(record["id"], "test-job")
+        self.assertEqual(UUID(record["id"]).version, 4)
         self.assertEqual(record["id"], response["id"])
         self.assertEqual(record["user_id"], 1)
         self.assertEqual(self.model.call_count, 2)

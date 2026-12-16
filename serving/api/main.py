@@ -10,8 +10,7 @@ from fastapi import FastAPI
 import db
 from admin_management import install_admin_routes, require_platform
 from ai_assistant import install_ai_routes
-from automation import install_automation_routes
-from api_config import MAX_FILE_SIZE, MODEL_SETS
+from api_config import MODEL_SETS
 from deps import get_current_user
 from folder_ingestion import install_folder_routes
 from lot_management import install_lot_routes
@@ -73,5 +72,4 @@ app.include_router(metrics_router)
 app.include_router(system.router)
 app.include_router(models.router)
 app.include_router(inspection.router)
-install_automation_routes(app, db, perform_prediction, MAX_FILE_SIZE)
 install_folder_routes(app, db, get_current_user)

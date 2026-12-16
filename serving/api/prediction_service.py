@@ -1,4 +1,4 @@
-"""Shared prediction and persistence for HTTP, automation and folder workers."""
+"""Shared prediction and persistence for HTTP and folder workers."""
 
 import time
 
@@ -21,7 +21,6 @@ async def perform_prediction(
     user: tuple[int, str] = Depends(get_current_user),
     *,
     automation_conn=None,
-    automation_job_id=None,
     lot_id=None,
 ):
     user_id, _ = user
@@ -100,7 +99,6 @@ async def perform_prediction(
             user_id=user_id,
             filename=file.filename,
             started_at=started_at,
-            automation_job_id=automation_job_id,
         )
     except PredictionError as exc:
         raise HTTPException(500, str(exc)) from exc
@@ -123,8 +121,6 @@ async def perform_prediction(
         else:
             await run_in_threadpool(persist_lot_prediction, db, record, review_required)
         response["lot_id"] = str(lot_id)
-    elif automation_conn is not None:
-        await run_in_threadpool(db.persist_automatic_inference, automation_conn, record, review_required)
     elif review_required:
         # The browser can finalize or cancel as soon as it receives the request ID.
         if not db.ENABLED or not await run_in_threadpool(db.stage_inference_review, record):

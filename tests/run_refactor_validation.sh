@@ -32,8 +32,9 @@ podman run --rm --pull=never --network none \
     PYTHONPATH=/audit/before/serving/api python tests/api_contract_snapshot.py > /audit/before.json
     export PYTHONPATH=/audit/after/serving/api
     python tests/api_contract_snapshot.py > /audit/after.json
-    diff -u /audit/before.json /audit/after.json
-    echo "API CONTRACT MATCH"
+    python tests/expected_api_contract.py < /audit/before.json > /audit/expected.json
+    diff -u /audit/expected.json /audit/after.json
+    echo "API CONTRACT MATCH (excluding retired automation job endpoints)"
     python -m compileall -q serving/api
     python tests/api_composition_smoke.py
     python tests/probe_inference_http.py

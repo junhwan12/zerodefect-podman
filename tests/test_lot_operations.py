@@ -93,7 +93,6 @@ class LotIntegrationTests(unittest.TestCase):
             "inference_service":module("inference_service",ImageInputError=type("ImageInputError",(Exception,),{}),PredictionError=type("PredictionError",(Exception,),{}),
                 validate_content_type=lambda *a:None,validate_image=lambda *a:(184,597),run_inference=inference),
             "auth":module("auth",**auth_names),
-            "automation":module("automation",install_automation_routes=lambda *a:None),
             "admin_management":module("admin_management",install_admin_routes=lambda *a:None,require_platform=lambda *a:None),
             "workspace_console":module("workspace_console",install_workspace_routes=lambda *a:None),
         }

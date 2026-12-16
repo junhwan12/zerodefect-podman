@@ -30,7 +30,7 @@
         const progress=document.createElement("progress");progress.max=100;progress.value=line.progress_percent;progress.setAttribute("aria-label",`${line.name} 확정 검사 진행률`);
         const table=document.createElement("table");table.className="workspace-table";
         const header=table.createTHead().insertRow();
-        for(const title of ["Lot","진행 / 출하","양품 / 불량 / 대기","확정 / 목표"]){const th=document.createElement("th");th.scope="col";th.textContent=title;header.append(th);}
+        for(const title of ["Lot","진행 / 출하","양품 / 불량 / 대기","검사 건수 (확정 / 목표)"]){const th=document.createElement("th");th.scope="col";th.textContent=title;header.append(th);}
         const body=table.createTBody();
         for(const lot of line.lots){
           const row=body.insertRow(),button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=`${lot.code} · ${lot.name}`;

@@ -416,12 +416,12 @@
           <div><label for="lot-code">Lot 코드</label><input id="lot-code" name="code" maxlength="80" required></div>
           <div><label for="lot-name">생산 단위 이름</label><input id="lot-name" name="name" maxlength="160" required></div>
           <div><label for="lot-line">생산 라인</label><select id="lot-line" name="line_id"><option value="">미지정</option></select></div>
-          <div><label for="lot-target">목표 검사 건수</label><input id="lot-target" name="target_count" type="number" min="1" max="100000000" step="1" required></div>
+          <div><label for="lot-target">목표 검사 건수</label><input id="lot-target" name="target_count" type="number" value="100" min="1" max="100000000" step="1" required></div>
           <button type="submit">생성</button>
         </div>
       </form>
       <div class="card"><div class="workspace-table-scroll"><table class="workspace-table">
-        <caption>배정된 Lot 목록</caption><thead><tr><th scope="col">Lot</th><th scope="col">상태 / 출하</th><th scope="col">양품 / 불량 / 대기</th><th scope="col">확정 / 목표</th></tr></thead><tbody id="lot-rows"></tbody>
+        <caption>배정된 Lot 목록</caption><thead><tr><th scope="col">Lot</th><th scope="col">상태 / 출하</th><th scope="col">양품 / 불량 / 대기</th><th scope="col">검사 건수 (확정 / 목표)</th></tr></thead><tbody id="lot-rows"></tbody>
       </table></div><button type="button" id="lots-more" class="secondary" hidden>다음 Lot 더 보기</button></div>
       <section id="lot-detail" class="card" hidden aria-labelledby="lot-detail-title">
         <h3 id="lot-detail-title">Lot 상세</h3><p id="lot-detail-summary"></p>
@@ -454,7 +454,7 @@
         <div><label for="line-code">라인 코드</label><input id="line-code" name="code" maxlength="64" required></div><div><label for="line-name">라인 이름</label><input id="line-name" name="name" maxlength="160" required></div></div>
         <label id="line-bootstrap-label" hidden><input type="checkbox" name="create_personal_organization">개인 작업장 조직이 없으면 생성하고 나를 조직 관리자로 배정</label><button type="submit">라인 등록</button>
       </form>
-      <div id="lines-overview"></div><p class="hint">기존 미지정 Lot은 Lot 관리에서 라인을 연결하세요. 라인 집계는 제품 수량이 아닌 검사 건수입니다.</p>
+      <div id="lines-overview"></div><p class="hint">기존 미지정 Lot은 Lot 관리에서 라인을 연결하세요. 라인별로 검사 건수를 집계합니다.</p>
     </section>
 
     <!-- 작업자 초대 -->
