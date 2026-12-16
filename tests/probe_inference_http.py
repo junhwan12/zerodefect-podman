@@ -4,6 +4,7 @@ from PIL import Image
 from fastapi.testclient import TestClient
 import main
 import model_service
+import prediction_service
 
 main.app.dependency_overrides[main.get_current_user] = lambda: (1, "worker")
 main.app.state.registry_models = {}
@@ -13,7 +14,7 @@ buffer = BytesIO()
 Image.new("RGB", (184, 597)).save(buffer, format="PNG")
 files = {"file": ("test.png", buffer.getvalue(), "image/png")}
 
-patch.object(main, "set_status", return_value="ready").start()
+patch.object(prediction_service, "set_status", return_value="ready").start()
 patch.object(main.db, "ENABLED", True).start()
 save = patch.object(main.db, "save_inference").start()
 model = patch.object(model_service, "run_model").start()

@@ -6,7 +6,12 @@ FastAPI가 로그인·모델 선택·이미지 추론·검사 이력·재검토�
 
 | 파일 | 역할 |
 | --- | --- |
-| [main.py](main.py) | HTTP 요청, 인증·모델 준비·추론·재검토·지표·GPU 요청 중계 |
+| [main.py](main.py) | FastAPI 생성, Lifespan, 라우터 및 기존 서비스 등록 |
+| [api_config.py](api_config.py), [deps.py](deps.py) | 모델 설정 및 공통 인증 의존성 |
+| [routes/](routes/) | 인증·초대·이력·검사·모델·시스템·재학습 HTTP 계약 |
+| [model_state.py](model_state.py) | 모델 로딩, Registry 조회·준비, app.state 사용 |
+| [prediction_service.py](prediction_service.py) | 수동·자동·폴더 검사 공통 추론 및 저장 |
+| [metrics.py](metrics.py) | Prometheus 메트릭 및 HTTP Middleware |
 | [model_service.py](model_service.py) | MLflow 모델 로드, 입력·출력 변환, 박스 처리 |
 | [auth.py](auth.py) | 비밀번호·초대·세션 처리 |
 | [db.py](db.py) | DB 연결, 모델 원본·검토 결과 저장, 역할별 이력 조회 |
