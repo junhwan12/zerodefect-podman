@@ -117,6 +117,16 @@ try:
                 lambda route: route.continue_()
             )
 
+            page.route(
+                "**/assets/zerodefect-ui/workspaces.js",
+                lambda route: route.continue_()
+            )
+
+            page.route(
+                "**/assets/zerodefect-ui/history.js",
+                lambda route: route.continue_()
+            )
+
             page.goto(base + "/zerodefect-ui.html")
 
             expect(

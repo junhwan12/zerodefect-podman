@@ -96,7 +96,7 @@ def route_request(route):
 
     if req.resource_type == "script":
         if Path(path).name not in (
-            "api-client.js", "session.js", "inspection.js"
+            "api-client.js", "session.js", "inspection-models.js", "inspection.js"
         ):
             return route.abort()
 
@@ -148,6 +148,16 @@ try:
         page.route("**/*", route_request)
         page.route(
             "**/assets/zerodefect-ui/training.js",
+            lambda route: route.continue_()
+        )
+
+        page.route(
+            "**/assets/zerodefect-ui/workspaces.js",
+            lambda route: route.continue_()
+        )
+
+        page.route(
+            "**/assets/zerodefect-ui/history.js",
             lambda route: route.continue_()
         )
 
