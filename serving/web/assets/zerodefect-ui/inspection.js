@@ -310,7 +310,7 @@ function formatInspectionBox(box) {
     item.reviewMessage = "검토 판정 저장 중…";
     renderReview(item);
     try {
-      const response = await fetch(`/api/inference/${encodeURIComponent(result.id)}/review`, {
+      const response = await window.ZeroDefectApi.request(`/api/inference/${encodeURIComponent(result.id)}/review`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -994,7 +994,7 @@ function formatInspectionBox(box) {
     form.append("model_choice", choice);
     if (lotId) form.append("lot_id", lotId);
 
-    const response = await fetch("/api/predict", { method: "POST", body: form });
+    const response = await window.ZeroDefectApi.request("/api/predict", { method: "POST", body: form });
     if (response.status === 401) {
       throw inspectionRequestError(response, "다시 로그인한 뒤 검사 재개를 누르세요.");
     }
@@ -1051,9 +1051,10 @@ function formatInspectionBox(box) {
     setInspectionServiceState("선택 모델 확인 중…", "loading");
     const deadline = Date.now() + 300000;
     while (!signal.aborted && Date.now() < deadline) {
-      const response = await fetch(`/api/models/${encodeURIComponent(choice)}/prepare`, {
+      const response = await window.ZeroDefectApi.request(`/api/models/${encodeURIComponent(choice)}/prepare`, {
         method: "POST",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        signal,
+        timeoutMs: 15000,
       });
       if (signal.aborted) return false;
       if (!response.ok) {
