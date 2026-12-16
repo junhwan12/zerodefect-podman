@@ -20,7 +20,7 @@
         timeoutMs: 15000,
       });
       const data = await response.json().catch(() => ({}));
-      if (response.status === 401) window.dispatchEvent(new Event("inspection-session-expired"));
+      if (response.status === 401) window.ZeroDefectApi.notifySessionExpired(response);
       if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `요청 실패 (HTTP ${response.status})`);
       return data;
     } finally { controls.delete(control); }
