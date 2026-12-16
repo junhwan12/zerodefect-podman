@@ -17,7 +17,7 @@
         return {};
       });
       if(current!==epoch)return;
-      if(response.status===401)window.dispatchEvent(new Event('inspection-session-expired'));
+      if(response.status===401)window.ZeroDefectApi.notifySessionExpired(response);
       if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:`AI 요청 실패 (HTTP ${response.status})`);
       if(typeof data.answer!=='string')throw new Error('AI 응답 형식을 확인하세요.');
       message('assistant',data.answer);history.push({role:'user',content:question.slice(0,1500)},{role:'assistant',content:data.answer.slice(0,1500)});history=history.slice(-4);

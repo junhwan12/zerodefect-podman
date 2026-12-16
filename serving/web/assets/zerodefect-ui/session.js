@@ -200,6 +200,7 @@
           `작업장 조회 실패 (HTTP ${response.status})`;
         const error = new Error(message);
         error.status = response.status;
+        error.response = response;
         throw error;
       }
       return await response.json();
@@ -217,8 +218,8 @@
       document.getElementById("workspace-updated").textContent =
         `마지막 성공 ${lastWorkspaceUpdate} · 현재 상태 미확인`;
     }
-    if (error.status === 401) {
-      window.dispatchEvent(new Event("inspection-session-expired"));
+    if (error.status === 401 && error.response) {
+      window.ZeroDefectApi.notifySessionExpired(error.response);
     }
   }
 
@@ -250,7 +251,7 @@
             const response=await window.ZeroDefectApi.request(`/api/admin/workspaces/${encodeURIComponent(item.id)}/status`,{
               cache:"no-store",signal:controller.signal,timeoutMs:45000});
             if(generation!==workspaceGeneration)return;
-            if(response.status===401){window.dispatchEvent(new Event("inspection-session-expired"));return;}
+            if(response.status===401){window.ZeroDefectApi.notifySessionExpired(response);return;}
             if(!response.ok)throw new Error(response.status===504 ? "연결 시간 초과 (HTTP 504) · DEV에서 Kubernetes API 경로 확인 필요" : `조회 실패 (HTTP ${response.status})`);
             const data=await response.json();
             if(generation!==workspaceGeneration)return;

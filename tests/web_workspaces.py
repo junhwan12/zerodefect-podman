@@ -16,6 +16,7 @@ Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_port}"
 
 errors = []
+state = {"unauthorized": None}
 
 def route_request(route):
     req = route.request
@@ -33,6 +34,9 @@ def route_request(route):
         })
 
     if path == "/api/admin/workspaces":
+        if state["unauthorized"] == "list":
+            return route.fulfill(status=401, json={})
+
         return route.fulfill(json={
             "items": [
                 {"id": "test-a", "namespace": "test-a"},
@@ -41,6 +45,9 @@ def route_request(route):
         })
 
     if path == "/api/admin/workspaces/test-a/status":
+        if state["unauthorized"] == "status":
+            return route.fulfill(status=401, json={})
+
         return route.fulfill(json={
             "resources": {
                 "deployments": [
@@ -108,6 +115,45 @@ try:
         ).to_contain_text("test-api")
 
         print("PASS: Workspace resource detail")
+
+        page.locator('[data-tab="inspect"]').click()
+
+        page.evaluate("""
+            window.__workspaceExpired = 0;
+            window.__workspaceReady = 0;
+
+            window.addEventListener(
+                'inspection-session-expired',
+                () => window.__workspaceExpired++
+            );
+
+            window.addEventListener(
+                'session-ready',
+                () => window.__workspaceReady++
+            );
+        """)
+
+        for index, mode in enumerate(("list", "status"), 1):
+            state["unauthorized"] = mode
+
+            page.locator('[data-tab="workspaces"]').click()
+
+            page.wait_for_function(
+                "(n) => window.__workspaceReady >= n",
+                arg=index
+            )
+
+            assert page.evaluate(
+                "window.__workspaceExpired"
+            ) == index
+
+            expect(
+                page.locator("#panel-inspect")
+            ).to_be_visible()
+
+            print(f"PASS: Workspace {mode} HTTP 401 handling")
+
+        state["unauthorized"] = None
 
         page.locator('[data-tab="inspect"]').click()
 
