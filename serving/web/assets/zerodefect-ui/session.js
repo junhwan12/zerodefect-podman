@@ -442,6 +442,9 @@
         credentials: "same-origin", cache: "no-store", ...options,
       });
       if (!response.ok) {
+        if (response.status === 401) {
+          window.ZeroDefectApi.notifySessionExpired(response);
+        }
         const messages = {
           401: "세션이 만료되었습니다. 다시 로그인하세요.",
           403: "관리자 권한이 필요합니다.",
@@ -1082,6 +1085,10 @@
     workerSelect.replaceChildren(new Option("작업자 불러오는 중…", ""));
     try {
       const response = await window.ZeroDefectApi.request("/api/inference/history/workers", { cache: "no-store" });
+      if (session !== historySession) return;
+      if (response.status === 401) {
+        window.ZeroDefectApi.notifySessionExpired(response);
+      }
       if (!response.ok) throw new Error("작업자 목록 조회 실패");
       const { workers } = await response.json();
       if (!Array.isArray(workers)) throw new Error("작업자 목록 형식 오류");
@@ -1286,7 +1293,11 @@
       const params = new URLSearchParams(historyFilters);
       params.set("page", page);
       const response = await window.ZeroDefectApi.request(`/api/inference/history?${params}`);
-      if (response.status === 401) throw new Error("다시 로그인해 주세요.");
+      if (!isCurrent()) return;
+      if (response.status === 401) {
+        window.ZeroDefectApi.notifySessionExpired(response);
+        throw new Error("다시 로그인해 주세요.");
+      }
       if (response.status === 422) throw new Error("검색 조건과 날짜 범위를 확인해 주세요.");
       if (!response.ok) throw new Error(`검사 이력 조회 실패 (${response.status})`);
 
