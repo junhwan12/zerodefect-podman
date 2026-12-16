@@ -115,11 +115,15 @@ class LotIntegrationTests(unittest.TestCase):
             import asyncio, io
             from fastapi import UploadFile, BackgroundTasks
             from starlette.datastructures import Headers
-            with self.db.connect_db() as conn:
+            from tempfile import TemporaryDirectory
+            with TemporaryDirectory() as root, patch.dict(os.environ, INSPECTION_IMAGE_ROOT=root), self.db.connect_db() as conn:
                 result=asyncio.run(main.perform_prediction(BackgroundTasks(),
                     UploadFile(file=io.BytesIO(b"test"),filename="folder.png",headers=Headers({"content-type":"image/png"})),
                     "champion",(2,"worker"),automation_conn=conn,lot_id=lot["id"]))
                 self.assertEqual(str(conn.execute("SELECT lot_id FROM inference_requests WHERE id=%s",(result["id"],)).fetchone()[0]),lot["id"])
+                digest = conn.execute("SELECT content_sha256 FROM inspection_images WHERE request_id=%s", (result["id"],)).fetchone()[0]
+                from image_storage import read_image
+                self.assertEqual(read_image(root, result["id"], digest, 100), b"test")
                 conn.rollback()
             with self.db.connect_db() as conn:
                 self.assertIsNone(conn.execute("SELECT id FROM inference_requests WHERE id=%s",(result["id"],)).fetchone())

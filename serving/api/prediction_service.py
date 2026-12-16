@@ -1,5 +1,6 @@
 """Shared prediction and persistence for HTTP and folder workers."""
 
+import os
 import time
 
 from fastapi import BackgroundTasks, FastAPI, Depends, File, Form, HTTPException, UploadFile
@@ -104,6 +105,11 @@ async def perform_prediction(
         raise HTTPException(500, str(exc)) from exc
 
     review_required = response["review_required"]
+    if os.getenv("INSPECTION_IMAGE_ROOT"):
+        if not db.ENABLED:
+            raise HTTPException(503, "이미지 저장에는 DB 연결이 필요합니다.")
+        from image_retention import store_copy
+        await run_in_threadpool(store_copy, db, automation_conn, record["id"], data)
 
     if lot_id is not None:
         record["lot_id"] = str(lot_id)

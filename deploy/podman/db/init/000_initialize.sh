@@ -23,7 +23,11 @@ for name in \
   009_inspection_outbox.sql \
   010_inspection_outbox_grants.sql \
   011_organization_foundation.sql \
-  012_audit_logs.sql
+  012_audit_logs.sql \
+  013_lots_communication.sql \
+  014_production_lines.sql \
+  015_folder_ingestion.sql \
+  016_inspection_images.sql
 do
   PGPASSWORD="$APP_DB_PASSWORD" \
     psql -h /var/run/postgresql -U mlflow -d inference \

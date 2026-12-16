@@ -20,7 +20,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # FastAPI 코드와 모델 추론 코드 복사
-COPY main.py model_service.py db.py auth.py inference_service.py image_storage.py authorization.py admin_management.py workspace_console.py lot_management.py production_line_console.py ai_assistant.py folder_ingestion.py api_config.py deps.py metrics.py model_state.py prediction_service.py ./
+COPY main.py model_service.py db.py auth.py inference_service.py image_storage.py image_retention.py authorization.py admin_management.py workspace_console.py lot_management.py production_line_console.py ai_assistant.py folder_ingestion.py api_config.py deps.py metrics.py model_state.py prediction_service.py ./
 COPY routes/ ./routes/
 
 # FastAPI 포트
