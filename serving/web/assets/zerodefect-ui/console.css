@@ -1,12 +1,6 @@
 /* 반응형 브레이크포인트 */
 @media (max-width: 1440px) {
-  main.console-shell {
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  }
   .console-aux-panel {
-    grid-column: 2;
-    position: static;
-    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .console-aux-panel .aux-header { grid-column: 1 / -1; }
@@ -19,15 +13,6 @@
 }
 
 @media (max-width: 900px) {
-  main.console-shell,
-  main.console-shell.sidebar-collapsed,
-  main.console-shell.aux-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 12px;
-  }
-  .console-sidebar .tabs {
-    overflow-x: auto;
-  }
   .console-sidebar .tabs button { flex: none; }
   main.console-shell.sidebar-collapsed .nav-text { display: inline; }
   .console-aux-panel {
@@ -37,7 +22,6 @@
 }
 
 @media (max-width: 720px) {
-  header.console-header { padding-inline: 12px; }
   .layout { grid-template-columns: 1fr; }
   .list { max-height: 280px; }
   #invite-form { display: block; }
