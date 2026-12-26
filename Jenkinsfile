@@ -109,7 +109,7 @@ pipeline {
                             test -f "containers/$name/Containerfile"
                         done
 
-                        for file in requirements.txt main.py model_service.py db.py auth.py automation.py; do
+                        for file in requirements.txt main.py model_service.py db.py auth.py; do
                             test -f "serving/api/$file"
                         done
 

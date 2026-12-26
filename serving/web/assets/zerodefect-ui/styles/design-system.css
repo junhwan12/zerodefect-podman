@@ -1,0 +1,92 @@
+/* Shared console components and available-width layout rules. */
+.card, .aux-card, .workspace-resource-group, .workspace-detail, .model-dropdown,
+#inspection-left .inspection-list-panel, #inspection-center .inspection-list-panel {
+  border-radius: var(--radius-md);
+}
+.aux-card { padding: var(--space-4); background: var(--surface); }
+.aux-card h3 { color: var(--ink); font-size: calc(13px * var(--text-scale, 1)); margin-bottom: var(--space-2); }
+.aux-value { color: var(--ink); }
+.aux-header { padding-bottom: var(--space-3); }
+.console-workspace > :not([hidden]) { min-width: 0; }
+.console-sidebar .tabs button:focus-visible { outline-offset: -3px; }
+#history-pagination button, .history-view-button, .workspace-resource-select.secondary { min-height: 24px; }
+:where(button, summary) { min-height: 24px; }
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea) { min-height: var(--control-height); }
+textarea { border-radius: var(--radius-sm); max-width: 100%; }
+button.secondary:hover:not(:disabled) { background: var(--surface-hover); filter: none; }
+.model-dropdown summary { min-height: 44px; flex-wrap: wrap; }
+.model-dropdown summary strong { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.inspection-legend { grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); gap: var(--space-2); }
+.inspection-legend > span { padding: var(--space-2); background: var(--surface-subtle); border-radius: var(--radius-sm); }
+.inspection-legend small { display: block; font-variant-numeric: tabular-nums; }
+#counts.inspection-stats > strong { font-variant-numeric: tabular-nums; }
+#viewer-empty { margin: var(--space-2) 0; }
+#verdict-message:empty, #ai-status:empty, #field-status:empty, #review-status:empty { display: none; }
+#history-search { padding: var(--space-4); background: var(--surface-subtle); border: 1px solid var(--line); border-radius: var(--radius-md); margin-bottom: var(--space-4); }
+#history-list, .training-scroll, .workspace-table-scroll { min-width: 0; max-width: 100%; }
+#history-table-scroll, .training-scroll, .workspace-table-scroll { border-radius: var(--radius-sm); }
+.workspace-table caption { padding: var(--space-2); font-weight: 650; }
+.workspace-resource-header { gap: var(--space-2); flex-wrap: wrap; }
+.workspace-resource-header h3, .workspace-resource-count { overflow-wrap: anywhere; }
+.monitor-subtabs { flex-wrap: wrap; }
+.monitor-dashboard, .worker-monitor-grid iframe { border-radius: var(--radius-md); background: var(--surface-subtle); }
+#lot-detail form { padding: var(--space-4) 0; }
+.lot-form-grid { grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: var(--space-3); }
+#ai-chat-form button, #aux-panel-field form > button { width: 100%; }
+#ai-messages, #field-messages { overflow-wrap: anywhere; }
+#ai-messages:not(:empty), #field-messages:not(:empty) { padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-subtle); }
+/* Content breakpoints depend on the central workspace, not on viewport width alone. */
+#panel-inspect { gap: var(--space-4); }
+#history-layout, .workspace-data-layout,
+#panel-training .training-grid, #panel-training .training-settings-grid { grid-template-columns: minmax(0, 1fr); }
+#history-detail, .workspace-detail { position: static; max-height: none; overflow: visible; }
+#panel-training .training-progress { padding: var(--space-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+#invite-form { grid-template-columns: minmax(0, 1fr); }
+#invite-link, #invite-status { grid-column: auto; }
+.worker-monitor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.worker-monitor-grid .worker-monitor-table { grid-column: 1 / -1; }
+@container workspace (min-width: 640px) {
+  #panel-inspect { grid-template-columns: minmax(240px, 1fr) minmax(0, 1.7fr); }
+  #panel-inspect .result-panel { grid-column: 1 / -1; }
+  #invite-form { grid-template-columns: minmax(120px, .7fr) minmax(0, 1.6fr) auto; }
+  #invite-link { grid-column: 2 / 4; }
+  #invite-status { grid-column: 1 / -1; }
+}
+@container workspace (min-width: 840px) {
+  .worker-monitor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .worker-monitor-grid .worker-monitor-table { grid-column: span 2; }
+  #panel-training .training-settings-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  #panel-training .training-progress { padding: 0 0 0 var(--space-6); border-top: 0; border-left: 1px solid var(--line); }
+  .workspace-data-layout { grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); }
+  .workspace-detail { position: sticky; }
+}
+@container workspace (min-width: 960px) {
+  #history-layout { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+  #history-detail { position: sticky; top: calc(var(--console-header-height) + var(--space-4)); align-self: start; max-height: calc(100dvh - var(--console-header-height) - var(--space-8)); overflow-y: auto; }
+  #panel-training .training-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+@container workspace (min-width: 1040px) {
+  #panel-inspect { grid-template-columns: minmax(250px, 1fr) minmax(340px, 1.55fr) minmax(240px, 1fr); }
+  #panel-inspect .result-panel { grid-column: auto; }
+}
+@container workspace (max-width: 480px) {
+  .card { padding: var(--space-4); }
+  #history-search { padding: var(--space-3); }
+  #history-search > label, #history-period, #history-scores { flex: 1 1 100%; }
+  #history-scores, .history-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  #history-period-fields { position: static; width: 100%; margin-top: var(--space-2); }
+  .history-datetime-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .history-datetime-controls input[type="date"] { grid-column: 1 / -1; }
+  .worker-monitor-grid { grid-template-columns: minmax(0, 1fr); }
+  #inspection-center .thumb { grid-template-columns: 32px minmax(0, 1fr); }
+  #inspection-center .badge { grid-column: 2; }
+  #inspection-center .thumb canvas { width: 28px; }
+}
+@media (max-width: 600px) {
+  .header-actions { gap: var(--space-2); }
+  .text-size-controls { max-width: 100%; }
+  #login-form, #register-form { padding: var(--space-6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #inspection-service-spinner { animation: none; }
+}

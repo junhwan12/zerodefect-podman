@@ -11,14 +11,19 @@
   };
   async function api(path, options = {}) {
     const control = new AbortController(); controls.add(control);
-    const timer = setTimeout(() => control.abort(), 15000);
     try {
-      const response = await fetch("/api" + path, {cache: "no-store", credentials: "same-origin", ...options, signal: control.signal});
+      const response = await window.ZeroDefectApi.request("/api" + path, {
+        cache: "no-store",
+        credentials: "same-origin",
+        ...options,
+        signal: control.signal,
+        timeoutMs: 15000,
+      });
       const data = await response.json().catch(() => ({}));
-      if (response.status === 401) window.dispatchEvent(new Event("inspection-session-expired"));
+      if (response.status === 401) window.ZeroDefectApi.notifySessionExpired(response);
       if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `요청 실패 (HTTP ${response.status})`);
       return data;
-    } finally { clearTimeout(timer); controls.delete(control); }
+    } finally { controls.delete(control); }
   }
   const json = (method, payload) => ({method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
   function renderSelectors() {
@@ -63,15 +68,30 @@
       feedback(next ? "현재 목록 일부를 표시합니다. 더 보기로 다음 Lot을 불러오세요." : "Lot 목록 조회 완료");
     } catch (error) { if (current === epoch && sequence === listSequence) feedback(error.message, true); }
   }
+  function resultLink(lotId, requestId, label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = label;
+    button.addEventListener("click", () => window.dispatchEvent(
+      new CustomEvent("lot-history-filter", {detail: {lotId, requestId}})));
+    return button;
+  }
+
+  let inspectionSequence = 0;
   async function loadInspections(current = detailEpoch) {
     if (!selected) return;
     const lotId = selected.id;
+    const sequence = ++inspectionSequence;
     const data = await api(`/lots/${lotId}/inspections?page=${page}`);
-    if (current !== detailEpoch || selected?.id !== lotId) return;
+    if (sequence !== inspectionSequence || current !== detailEpoch || selected?.id !== lotId) return;
     $("lot-inspections").replaceChildren();
     for (const item of data.items) {
       const row = $("lot-inspections").insertRow();
-      const name = row.insertCell(); name.textContent = item.filename;
+      const name = row.insertCell();
+      if (["not_required", "finalized"].includes(item.review_status)) {
+        name.append(resultLink(lotId, item.id, item.filename));
+      } else name.textContent = item.filename;
       const reference = document.createElement("small"); reference.textContent = item.id;
       name.append(document.createElement("br"), reference);
       row.insertCell().textContent = labels[item.prediction] || "미확정";
@@ -94,7 +114,49 @@
     }
     eventsBefore = data.next_before; $("lot-events-more").hidden = !eventsBefore;
   }
+  const lotSuccess = new Map();
+  let lastLotUpdate;
+  function renderProgress(lot) {
+      $("lot-detail-summary").textContent = `${labels[lot.state]} · ${labels[lot.shipment]} · ${lot.progress_percent}% · 확정 ${lot.counts.completed}/${lot.target_count} · 양품 ${lot.counts.normal} · 불량 ${lot.counts.defect} · 대기 ${lot.counts.pending} · 취소 ${lot.counts.cancelled}`;
+      $("lot-progress").value = lot.progress_percent;
+  }
+  function lotUpdated() {
+    lastLotUpdate = dates(new Date());
+    lotSuccess.set(selected.id, lastLotUpdate);
+    $("lot-updated").textContent = "마지막 성공 " + lastLotUpdate + " KST";
+  }
+  let refreshing;
+  async function refreshProgress() {
+    if (!selected || !user || busy || refreshing === detailEpoch) return;
+    refreshing = detailEpoch;
+    const current = detailEpoch;
+    try {
+      const lot = await api("/lots/" + selected.id);
+      if (current !== detailEpoch) return;
+      if (selected.revision !== lot.revision) {
+        $("lot-updated").textContent = "LOT 설정 변경 · 새로고침 필요 · 마지막 성공 " + (lastLotUpdate || "—");
+        return;
+      }
+      await loadInspections(current);
+      if (current !== detailEpoch) return;
+      renderProgress(lot);
+      const item = lots.find(entry => entry.id === lot.id);
+      if (item) {
+        Object.assign(item, {counts: lot.counts, progress_percent: lot.progress_percent});
+        renderRows();
+      }
+      lotUpdated();
+    } catch (error) {
+      if (current === detailEpoch) $("lot-updated").textContent =
+        "갱신 실패 · " + error.message + " · 마지막 성공 " + (lastLotUpdate || "—");
+    } finally {
+      if (refreshing === current) refreshing = undefined;
+    }
+  }
   async function selectLot(id) {
+    lastLotUpdate = lotSuccess.get(id);
+    $("lot-updated").textContent = "";
+    $("lot-inspections").replaceChildren();
     const current = ++detailEpoch;
     window.dispatchEvent(new CustomEvent("lot-detail-selected", {detail:null}));
     $("lot-detail").hidden = true; selected = null; page = 1; eventsBefore = null;
@@ -103,8 +165,7 @@
       if (current !== detailEpoch || !user) return;
       selected = lot;
       $("lot-detail-title").textContent = `${lot.code} · ${lot.name}`;
-      $("lot-detail-summary").textContent = `${labels[lot.state]} · ${labels[lot.shipment]} · 확정 ${lot.counts.completed}/${lot.target_count} · 양품 ${lot.counts.normal} · 불량 ${lot.counts.defect} · 대기 ${lot.counts.pending} · 취소 ${lot.counts.cancelled}`;
-      $("lot-progress").value = lot.progress_percent;
+      renderProgress(lot);
       $("lot-use").disabled = lot.state !== "OPEN" || lot.shipment === "RELEASED";
       $("lot-members").textContent = "배정: " + lot.members.map(m => `${m.account_name} (${m.role}${m.active ? "" : " · 비활성"})`).join(", ");
       $("lot-line-form").hidden = !lot.can_manage || lot.shipment === "RELEASED";
@@ -116,7 +177,10 @@
       $("lot-detail").hidden = false;
       window.dispatchEvent(new CustomEvent("lot-detail-selected", {detail:lot}));
       await Promise.all([loadInspections(current), loadEvents(false, current)]);
-    } catch (error) { if (current === detailEpoch) feedback(error.message, true); }
+      if (current === detailEpoch) lotUpdated();
+    } catch (error) {
+      if (current === detailEpoch) feedback(error.message + " · 마지막 성공 " + (lastLotUpdate || "—"), true);
+    }
   }
   async function mutate(action) {
     if (busy || !user) return;
@@ -194,7 +258,12 @@
   window.addEventListener("session-ready", event => {
     user = event.detail; $("lot-create").hidden = user?.role !== "admin"; loadLots();
   });
+  let refreshTimer;
+
   window.addEventListener("console-session-reset", () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = undefined;
+    lotSuccess.clear();
     epoch++; detailEpoch++; user=null;lots=[];selected=null;next=null;busy=false;
     for (const control of controls) control.abort(); controls.clear();
     $("lot-rows").replaceChildren();$("lot-detail").hidden=true;$("lot-create").hidden=true;
@@ -205,9 +274,20 @@
     feedback("");renderSelectors();
   });
   window.addEventListener("console-tab-changed", event => { if(event.detail.name==="lots") loadLots(); });
-  let refreshTimer;
   window.addEventListener("lot-inspection-saved", () => {
-    clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{loadLots();if(selected)selectLot(selected.id);},500);
+    if (!user) return;
+    const current = epoch;
+
+    clearTimeout(refreshTimer);
+
+    refreshTimer = setTimeout(() => {
+      refreshTimer = undefined;
+
+      if (!user || current !== epoch) return;
+
+      loadLots();
+      if (selected) selectLot(selected.id);
+    }, 500);
   });
-  window.LotConsole = {api, json, getLots:()=>lots, getUser:()=>user};
+  window.LotConsole = {api, json, resultLink, refreshProgress, getLots:()=>lots, getUser:()=>user};
 })();

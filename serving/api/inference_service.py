@@ -78,7 +78,6 @@ def run_inference(
     user_id,
     filename,
     started_at,
-    automation_job_id=None,
 ):
     from model_service import build_boxes, run_model
 
@@ -129,7 +128,7 @@ def run_inference(
         except Exception:
             logger.exception("Defect classification failed")
 
-    request_id = str(automation_job_id or uuid.uuid4())
+    request_id = str(uuid.uuid4())
 
     boxes = build_boxes(defect["regions"], width, height)
     review_required = prediction == "defect" and (
