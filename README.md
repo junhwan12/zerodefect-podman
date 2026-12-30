@@ -16,7 +16,12 @@
 | 디스크 정리 중 필요한 이미지까지 지울 수 있음 | 재검토·재학습·처리 중인 이미지는 보호하고, 삭제 직전에 해시와 상태를 다시 확인한 뒤 이력 기록 | [retention_policy.py](serving/api/retention_policy.py) |
 | 관리 화면에 클러스터 권한을 과하게 줄 수 있음 | 지정한 namespace의 Deployment·Pod·Service·PVC 목록 조회만 허용 | [rbac.yaml](deploy/kubeadm/console/rbac.yaml) |
 
-## 구성
+## 개인 인프라 구성
+
+![kind 배포 실습과 kubeadm 클러스터 구성](docs/zerodefect-kubeadm.png)
+
+<details>
+<summary>Podman 개발 환경 보기</summary>
 
 ```mermaid
 flowchart LR
@@ -33,6 +38,8 @@ flowchart LR
 ```
 
 DEV(Podman) 기준입니다. kubeadm 구성은 [운영 실습 구성](#architecture)에 있습니다.
+
+</details>
 
 ## 맡은 역할
 
@@ -55,6 +62,9 @@ DEV(Podman) 기준입니다. kubeadm 구성은 [운영 실습 구성](#architect
 [실행 방법](#quickstart) · [검사 흐름](#inspection) · [빌드와 배포](#delivery) · [검증과 복구](#recovery)
 
 ---
+
+<details>
+<summary>GitHub에서 코드 확인하고 실행하기</summary>
 
 <a id="quickstart"></a>
 ## GitHub에서 코드 확인하고 실행하기
@@ -197,6 +207,11 @@ PR #4까지의 콘솔 변경은 별도 시험 API·기존 DB·Kubernetes를 연�
 
 남은 작업은 콘솔 운영 배포, 예외 상황의 브라우저 검증, 전체 서비스 회귀·재구축 자동화다. 작업장 생성·재생성·재배포, 야간모드, LLM 연결은 이번 PR의 완료 범위에 포함되지 않는다.
 
+</details>
+
+<details>
+<summary>1. 운영 실습 구성</summary>
+
 <a id="architecture"></a>
 ## 1. 운영 실습 구성
 
@@ -232,6 +247,11 @@ Web Pod의 Nginx는 정적 파일을 제공하고 API 요청을 클러스터 DNS
 | 장준환 · 배포 | Podman 개발 환경을 정리하고 kubeadm 서비스 배포 기준선을 Git으로 관리했다. 이미지 태그와 실행 이미지 식별자를 별도로 기록했다. |
 | 장준환 · 네트워크 | 워커 인증서 신뢰 문제와 외부 프록시의 이전 대상 주소를 점검했다. Pod IP, Service IP, DNS 이름으로 통신 구간을 나눠 검증했다. |
 | 장준환 · 데이터 | NFS CSI 공유 볼륨, PostgreSQL 역할별 권한과 복원 시험을 구성했다. NFS는 Pod 간 파일 공유를 위해 선택했다. 현재 노드 지정은 배치 유연성을 제한한다. |
+
+</details>
+
+<details>
+<summary>2. 검사와 데이터 흐름</summary>
 
 <a id="inspection"></a>
 ## 2. 검사와 데이터 흐름
@@ -290,6 +310,11 @@ Web 프록시 기준 `POST /api/automation/jobs/{job_id}/submit`, `GET /api/auto
 복원 DB는 기존 스키마를 대조해 누락된 016, 017 SQL만 순차 적용한다. 빈 DB용 초기화 스크립트를 재실행하지 않는다.
 DEV는 [이미지 보관 및 자동 정리 절차](docs/dev-ai-retention.md)에 따라 실행한다. STAGE 적용은 별도 검증이 필요하다.
 
+</details>
+
+<details>
+<summary>3. 빌드와 배포</summary>
+
 <a id="delivery"></a>
 ## 3. 빌드와 배포
 
@@ -309,6 +334,11 @@ flowchart TD
 ```
 
 과거 kind Web 실습 경로다. 현재 kubeadm 배포와 분리해 관리한다. [Jenkinsfile](Jenkinsfile)과 [API 배포 검증](Jenkinsfile.deploy)은 앱 개발본을 유지했다. [Argo CD 설정](deploy/kind/argocd/zerodefect-web.yaml)과 [Helm 차트](deploy/kind/charts/zerodefect-web/)는 GitOps 브랜치에서 가져왔다. 공개용 사본의 원격 주소와 대상 브랜치를 확인한 뒤 별도 환경에서 검증해야 한다.
+
+</details>
+
+<details>
+<summary>4. 디렉터리와 실행 준비</summary>
 
 <a id="run"></a>
 ## 4. 디렉터리와 실행 준비
@@ -344,6 +374,11 @@ curl -fsS http://127.0.0.1:18080/ready
 ```
 
 로그인과 초대 기반 가입, 관리자·작업자 구분을 사용한다. Grafana 조회용 역할은 4개 테이블의 19개 컬럼으로 직접 권한을 제한했다. 공유 역할의 조직별 행 격리와 실제 패널 권한은 별도 검증 대상이다.
+
+</details>
+
+<details>
+<summary>5. 검증과 복구</summary>
 
 <a id="recovery"></a>
 ## 5. 검증과 복구
@@ -530,3 +565,5 @@ mv "$DIR/.capture-001.png.part" "$DIR/capture-001.png"
 이 정리는 Git 파일과 참조만 변경하며 서버 컨테이너·namespace·PV/PVC·NFS 파일·DB를 삭제하지 않는다. 제거된 파일은 Git 이력으로 복원할 수 있다.
 
 삭제 파일별 근거와 복원 기준은 [저장소 정리 기록](docs/repository-cleanup.md)을 참고한다.
+
+</details>
