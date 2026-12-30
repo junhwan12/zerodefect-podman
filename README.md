@@ -1,10 +1,117 @@
 # ZeroDefect Infrastructure
 
-팀의 제조 결함 검사 서비스를 kubeadm 클러스터로 옮기고 외부 접속과 데이터 복구를 검증한 개인 실습입니다.
+생산 라인 이미지를 검사하고 작업자가 AI 판정을 검토하는 웹 서비스입니다. Nginx가 화면과 API 요청을 연결하고 FastAPI가 모델을 호출해 검사 이력을 PostgreSQL에 저장합니다.
 
-- **접속 복구** · 이전 kind 환경을 가리키던 HAProxy의 전달 대상을 변경해 HTTP와 HTTPS 모두 200 응답을 확인했습니다.
-- **데이터 복원** · 격리된 PostgreSQL에 덤프를 복원해 검사 기록 247건을 확인했습니다.
-- **이미지 보존** · DEV에서 사본 91건 중 24건을 삭제하고 67건을 보호했습니다.
+이 저장소는 팀 서비스의 개인 인프라 실습 버전입니다. **화면 미리보기와 단위 테스트**는 로컬에서 진행할 수 있습니다. 실제 검사는 DB와 등록 모델이 필요합니다.
+
+<a id="quickstart"></a>
+
+## 빠른 시작
+
+```bash
+git clone https://github.com/junhwan12/zerodefect-podman.git
+cd zerodefect-podman
+python3 -m http.server 18081 --bind 127.0.0.1 --directory serving/web
+```
+
+[검사 화면 열기](http://127.0.0.1:18081/zerodefect-ui.html) · 정적 파일만 제공합니다. 로그인과 검사는 동작하지 않으며 세션 확인 오류가 표시될 수 있습니다. 서버는 Ctrl+C로 종료합니다.
+
+## 코드 구조
+
+| 확인 대상 | 코드와 설정 |
+|---|---|
+| API 진입점·로그인·현재 사용자 응답 | [main.py](serving/api/main.py) |
+| 세션·비밀번호 처리 | [auth.py](serving/api/auth.py) |
+| 플랫폼 관리자 검사 | [admin_management.py](serving/api/admin_management.py), [authorization.py](serving/api/authorization.py) |
+| 작업장 목록·Kubernetes 상태 조회 | [workspace_console.py](serving/api/workspace_console.py) |
+| 웹 화면·메뉴 권한·작업장 조회 | [HTML](serving/web/zerodefect-ui.html), [session.js](serving/web/assets/zerodefect-ui/session.js) |
+| Kubernetes 최소 조회 권한 | [rbac.yaml](deploy/kubeadm/console/rbac.yaml) |
+| 컨테이너 빌드 | [기본 API](containers/api/Containerfile), [콘솔 API](containers/api/Containerfile.console), [Web](containers/web/Containerfile) |
+| 자동 검사 | [CI 설정](.github/workflows/ci.yaml), [테스트](tests/) |
+
+작업장 조회는 브라우저 → Nginx `/api/` → FastAPI 세션 확인 → 활성 플랫폼 관리자 검사 → 서버에 등록된 namespace → Kubernetes 조회 순서다. 브라우저의 메뉴 숨김과 별도로 서버가 모든 콘솔 요청을 검사한다.
+
+## 테스트
+
+Python 3.11과 가상환경을 사용한다. 아래는 Linux 명령이며 전체 서비스를 기동하지 않는다.
+
+```bash
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+PYTHONPATH="$PWD/serving/api" python -m pytest -q
+```
+
+테스트 통과는 실제 DB·모델·Kubernetes·브라우저 통합 성공을 의미하지 않는다. 셸 기반 DB 통합 시험은 별도의 컨테이너와 선행 설정이 필요하다.
+
+## 전체 서비스 실행
+
+[Podman 실행 가이드](deploy/podman/README.md)에 따라 DB와 MLflow를 준비한 후 API와 웹을 연결합니다. 기본 Compose에는 작업장 조회용 콘솔 설정이 포함되지 않습니다.
+
+먼저 가이드의 이미지 빌드와 환경변수 설정을 완료하세요. 예시 주소와 비밀번호를 교체하고 기존 배포와 이름이 충돌하지 않는지 확인합니다. 각 명령은 `deploy/podman/` 아래 해당 디렉터리에서 이전 서비스가 준비된 뒤 실행합니다.
+
+| 순서 | 디렉터리 | 명령 |
+| --- | --- | --- |
+| 1 | db | `podman compose --env-file .env -f compose.yaml up -d` |
+| 2 | mlflow | `podman compose --env-file ../db/.env -f compose.yaml up -d` |
+| 3 | api | `podman compose --env-file ../db/.env -f compose.yaml up -d` |
+| 4 | monitoring | `podman compose -f compose.yaml up -d` |
+| 5 | grafana | `podman compose --env-file .env -f compose.yaml up -d` |
+| 6 | web | `podman compose -f compose.yaml up -d` |
+
+### 로그인·검사·작업장 조회 준비
+
+전체 실행에는 다음 항목이 선행돼야 한다.
+
+| 항목 | 필요한 준비 |
+|---|---|
+| PostgreSQL | DB·계정·스키마·마이그레이션. 기존 DB에는 초기화 스크립트가 자동 재적용되지 않음 |
+| 로그인 계정 | 실제 서비스 계정과 비밀번호. 소스에 기본 비밀번호를 제공하지 않음 |
+| 플랫폼 관리자 | 대상 계정의 활성 `platform_admins` 등록. 기존 `users.role=admin`만으로 콘솔 권한이 생기지 않음 |
+| 모델 추론 | MLflow 서버, 등록 모델, 아티팩트 및 정확한 모델 URI |
+| 작업장 조회 | 접근 가능한 Kubernetes, 조회 전용 RBAC, kubeconfig·CA·토큰의 안전한 마운트 |
+| Web | `/api/` 프록시와 API 연결 주소. 원격 사용은 HTTPS와 Secure 쿠키 동작 확인 |
+| Grafana | 별도 Grafana 서버와 `/grafana/` 인증 프록시 |
+| 데이터 보존 | 모델·DB·검사 이미지 백업. clone만으로 복구되지 않음 |
+
+| 환경변수 | 의미 |
+|---|---|
+| `INFERENCE_DB_HOST/PORT/NAME/USER/PASSWORD` | API가 사용하는 실제 PostgreSQL 연결 |
+| `MLFLOW_TRACKING_URI` | MLflow 연결 주소 |
+| `MODEL_URI`, `CLASSIFIER_MODEL_URI` | 탐지·분류 모델 URI |
+| `MODEL_CACHE_DIR` | 실행 UID가 쓸 수 있는 모델 캐시 경로 |
+| `ZD_CONSOLE_WORKSPACES` | 서버에서 관리하는 작업장 ID와 namespace 매핑. 예시 `{"personal":"zerodefect"}` |
+| `ZD_CONSOLE_KUBECONFIG` | 컨테이너에 마운트한 kubeconfig 경로 |
+| `ZD_CONSOLE_CONTEXT` | 해당 kubeconfig의 context 이름 |
+| `WEB_API_UPSTREAM` | Web 템플릿에서 사용할 API 주소 |
+| `WEB_DNS_RESOLVER` | Web 실행 네트워크에서 접근 가능한 DNS |
+| `WEB_GRAFANA_UPSTREAM` | Web 템플릿에서 사용할 Grafana 주소 |
+
+[Podman 구성 가이드](deploy/podman/README.md)의 준비·기동 순서를 함께 확인한다. 공개 사본의 `192.0.2.*`, `example.invalid` 등은 예시값이다. 실제 네트워크·DNS·이미지 주소로 바꾸기 전에는 그대로 실행하지 않는다. 현재 Podman Compose는 기본 API 이미지와 기존 설정을 사용하며, 콘솔 API 이미지·연결 변수·인증 볼륨을 자동 구성하지 않는다.
+
+[RBAC](deploy/kubeadm/console/rbac.yaml)는 등록 namespace의 Deployment·Pod·Service·PVC 조회만 허용한다. 이전 일회성 시험 Pod와 시험용 이미지는 제거했다. 실제 API 컨테이너에 `kubectl`과 조회 전용 kubeconfig·CA·토큰을 준비한다. 관리자 kubeconfig나 토큰을 Git에 넣지 않는다. 실제 DEV에서는 컨테이너에서 `get deployments` 조회 성공을 확인했으며, 이 사실이 다른 환경의 연결까지 보장하지는 않는다.
+
+### 7. 이번에 실제 확인한 범위
+
+PR #4까지의 콘솔 변경은 별도 시험 API·기존 DB·Kubernetes를 연결해 확인했다.
+
+| 검증 | 결과 |
+|---|---|
+| 미로그인 콘솔 요청 | 401 |
+| 작업자 로그인·관리자 여부 | 로그인 성공, `platform_admin=false` |
+| 작업자 콘솔 접근 | 403 |
+| 관리자 로그인·관리자 여부 | `platform_admin=true` |
+| 관리자 작업장 목록·자원 조회 | 200, Deployment·Pod·Service·PVC 표시 |
+| 로그아웃한 세션 재사용 | 401 |
+| 브라우저 | 관리자 메뉴 표시·조회, 작업자 메뉴 숨김, 탭 재조회·새로고침 확인 |
+| Kubernetes 권한 | 등록 namespace의 조회 허용, Secret·다른 namespace 조회 거부 |
+| CI | 테스트·API 빌드 성공. 배포 작업은 건너뜀 |
+
+시험 API는 `uvicorn main:app --host 127.0.0.1 --port 8000 --lifespan off`로 모델 초기화를 생략했다. 이 명령은 인증·콘솔 시험용이며 정상 추론 서비스 실행 명령이 아니다. 시험 Web은 정적 파일과 API 프록시만 제공했으므로 모델 준비 오류와 Grafana 404가 관찰됐다. 이를 전체 서비스 회귀 검증 통과로 기록하지 않는다.
+
+현재 시험 구성은 기존 환경의 별도 Pod와 SSH 터널에 의존한다. Git에 단일 실행 명령이나 전체 시험 환경 자동 구성 파일이 제공된 상태는 아니다. 새 환경의 재현 완료 기준은 빈 DB 구축·관리자 생성·모델 복원·검사 결과 저장·콘솔 조회·백업 복구까지 별도로 검증하는 것이다.
+
+남은 작업은 콘솔 운영 배포, 예외 상황의 브라우저 검증, 전체 서비스 회귀·재구축 자동화다. 작업장 생성·재생성·재배포, 야간모드, LLM 연결은 이번 PR의 완료 범위에 포함되지 않는다.
 
 ## 개인 인프라 구성
 
@@ -12,7 +119,66 @@
 
 **아직 검증하지 않은 것:** 워커 장애 시 자동 복구, 이미지·모델 파일을 포함한 전체 복구, 빈 환경에서의 재구축. CI는 테스트와 이미지 빌드까지만 하며 자동 배포는 하지 않습니다.
 
+<details>
+<summary>소스 갱신과 환경별 실행 안내</summary>
+
+### 2. 소스 내려받기
+
+Git이 설치된 터미널에서 실행한다.
+
+```bash
+git clone https://github.com/junhwan12/zerodefect-podman.git
+cd zerodefect-podman
+git switch main
+git log -3 --oneline
+```
+
+이미 clone했다면 작업 내용을 먼저 확인하고 갱신한다.
+
+```bash
+git status -sb
+git fetch origin
+git switch main
+git merge --ff-only origin/main
+```
+
+이 예시의 원격 이름은 새 clone의 기본값인 `origin`이다. 기존 작업본에서 `github` 등의 이름을 사용한다면 `git remote -v`로 확인해 맞춘다. 미커밋 변경이 있으면 먼저 별도로 보존한다.
+
+### 3. 정적 화면만 열기
+
+Python 3가 있는 개인 PC에서 저장소 루트 기준으로 실행한다.
+
+```bash
+python3 -m http.server 18081 --bind 127.0.0.1 --directory serving/web
+```
+
+Windows에서 `python3` 명령이 없다면 설치된 Python 실행 명령인 `py -3` 또는 `python`으로 바꾼다.
+
+브라우저에서 [정적 화면](http://localhost:18081/zerodefect-ui.html)을 연다. 이 서버는 HTML·CSS·JavaScript만 제공한다. `/api/` 프록시가 없으므로 로그인·검사·작업장 조회는 동작하지 않으며, 로그인 상태 확인 오류가 표시될 수 있다. 기능 시험은 아래 서비스 연결이 필요하다.
+
+### 5. API·Web 이미지 빌드
+
+Podman과 이미지·패키지 다운로드 연결이 필요하다. 저장소 루트에서 실행한다.
+
+```bash
+podman build -f containers/api/Containerfile \
+  -t localhost/ksdd2/api:v5 serving/api
+
+podman build -f containers/api/Containerfile.console \
+  --build-arg API_BASE=localhost/ksdd2/api:v5 \
+  -t localhost/ksdd2/api:console-local .
+
+podman build -f containers/web/Containerfile \
+  -t localhost/ksdd2/web:v3 .
+```
+
+기본 API는 Python·PyTorch·MLflow 등의 의존성을 설치한다. 콘솔 API는 기본 이미지에 `kubectl`과 UID/GID 10001 사용자를 추가한다. 첫 빌드에는 다운로드 시간과 디스크 공간이 필요하다. 위 명령은 현재 파일의 빌드 컨텍스트에 맞춘 절차이며, 빈 새 환경에서 전체 스택을 재구축하는 검증은 아직 완료하지 않았다.
+
+</details>
+
 ## 실습 기록
+
+- **접속 복구** · 이전 kind 환경을 가리키던 HAProxy의 전달 대상을 변경해 HTTP와 HTTPS 모두 200 응답을 확인했습니다.
 
 <details>
 <summary>해결한 문제와 관련 코드</summary>
@@ -70,155 +236,9 @@ DEV(Podman) 기준입니다. kubeadm 구성은 [운영 실습 구성](#architect
 
 </details>
 
-[실행 방법](#quickstart) · [검사 흐름](#inspection) · [빌드와 배포](#delivery) · [검증과 복구](#recovery)
+
 
 ---
-
-<details>
-<summary>GitHub에서 코드 확인하고 실행하기</summary>
-
-<a id="quickstart"></a>
-## GitHub에서 코드 확인하고 실행하기
-
-GitHub의 Code 화면은 소스를 보여준다. 저장소를 열거나 clone하는 것만으로 서버·DB·모델·웹 서비스가 실행되지는 않는다. 아래 절차는 확인 목적별로 구분한다.
-
-### 1. 코드 확인
-
-기본 브랜치는 `main`이다. 완료된 기능 브랜치는 PR 병합 후 삭제하며, 과거 기준본은 `archive/...` 태그로 보존한다.
-
-| 확인 대상 | 코드와 설정 |
-|---|---|
-| API 진입점·로그인·현재 사용자 응답 | [main.py](serving/api/main.py) |
-| 세션·비밀번호 처리 | [auth.py](serving/api/auth.py) |
-| 플랫폼 관리자 검사 | [admin_management.py](serving/api/admin_management.py), [authorization.py](serving/api/authorization.py) |
-| 작업장 목록·Kubernetes 상태 조회 | [workspace_console.py](serving/api/workspace_console.py) |
-| 웹 화면·메뉴 권한·작업장 조회 | [HTML](serving/web/zerodefect-ui.html), [session.js](serving/web/assets/zerodefect-ui/session.js) |
-| Kubernetes 최소 조회 권한 | [rbac.yaml](deploy/kubeadm/console/rbac.yaml) |
-| 컨테이너 빌드 | [기본 API](containers/api/Containerfile), [콘솔 API](containers/api/Containerfile.console), [Web](containers/web/Containerfile) |
-| 자동 검사 | [CI 설정](.github/workflows/ci.yaml), [테스트](tests/) |
-
-작업장 조회는 브라우저 → Nginx `/api/` → FastAPI 세션 확인 → 활성 플랫폼 관리자 검사 → 서버에 등록된 namespace → Kubernetes 조회 순서다. 브라우저의 메뉴 숨김과 별도로 서버가 모든 콘솔 요청을 검사한다.
-
-### 2. 소스 내려받기
-
-Git이 설치된 터미널에서 실행한다.
-
-```bash
-git clone https://github.com/junhwan12/zerodefect-podman.git
-cd zerodefect-podman
-git switch main
-git log -3 --oneline
-```
-
-이미 clone했다면 작업 내용을 먼저 확인하고 갱신한다.
-
-```bash
-git status -sb
-git fetch origin
-git switch main
-git merge --ff-only origin/main
-```
-
-이 예시의 원격 이름은 새 clone의 기본값인 `origin`이다. 기존 작업본에서 `github` 등의 이름을 사용한다면 `git remote -v`로 확인해 맞춘다. 미커밋 변경이 있으면 먼저 별도로 보존한다.
-
-### 3. 정적 화면만 열기
-
-Python 3가 있는 개인 PC에서 저장소 루트 기준으로 실행한다.
-
-```bash
-python3 -m http.server 18081 --bind 127.0.0.1 --directory serving/web
-```
-
-Windows에서 `python3` 명령이 없다면 설치된 Python 실행 명령인 `py -3` 또는 `python`으로 바꾼다.
-
-브라우저에서 [정적 화면](http://localhost:18081/zerodefect-ui.html)을 연다. 이 서버는 HTML·CSS·JavaScript만 제공한다. `/api/` 프록시가 없으므로 로그인·검사·작업장 조회는 동작하지 않으며, 로그인 상태 확인 오류가 표시될 수 있다. 기능 시험은 아래 서비스 연결이 필요하다.
-
-### 4. CI와 같은 Python 테스트 실행
-
-Python 3.11과 가상환경을 사용한다. 아래는 Linux 명령이며 전체 서비스를 기동하지 않는다.
-
-```bash
-python3.11 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-PYTHONPATH="$PWD/serving/api" python -m pytest -q
-```
-
-테스트 통과는 실제 DB·모델·Kubernetes·브라우저 통합 성공을 의미하지 않는다. 셸 기반 DB 통합 시험은 별도의 컨테이너와 선행 설정이 필요하다.
-
-### 5. API·Web 이미지 빌드
-
-Podman과 이미지·패키지 다운로드 연결이 필요하다. 저장소 루트에서 실행한다.
-
-```bash
-podman build -f containers/api/Containerfile \
-  -t localhost/ksdd2/api:v5 serving/api
-
-podman build -f containers/api/Containerfile.console \
-  --build-arg API_BASE=localhost/ksdd2/api:v5 \
-  -t localhost/ksdd2/api:console-local .
-
-podman build -f containers/web/Containerfile \
-  -t localhost/ksdd2/web:v3 .
-```
-
-기본 API는 Python·PyTorch·MLflow 등의 의존성을 설치한다. 콘솔 API는 기본 이미지에 `kubectl`과 UID/GID 10001 사용자를 추가한다. 첫 빌드에는 다운로드 시간과 디스크 공간이 필요하다. 위 명령은 현재 파일의 빌드 컨텍스트에 맞춘 절차이며, 빈 새 환경에서 전체 스택을 재구축하는 검증은 아직 완료하지 않았다.
-
-### 6. 로그인·검사·작업장 조회까지 실행하기
-
-전체 실행에는 다음 항목이 선행돼야 한다.
-
-| 항목 | 필요한 준비 |
-|---|---|
-| PostgreSQL | DB·계정·스키마·마이그레이션. 기존 DB에는 초기화 스크립트가 자동 재적용되지 않음 |
-| 로그인 계정 | 실제 서비스 계정과 비밀번호. 소스에 기본 비밀번호를 제공하지 않음 |
-| 플랫폼 관리자 | 대상 계정의 활성 `platform_admins` 등록. 기존 `users.role=admin`만으로 콘솔 권한이 생기지 않음 |
-| 모델 추론 | MLflow 서버, 등록 모델, 아티팩트 및 정확한 모델 URI |
-| 작업장 조회 | 접근 가능한 Kubernetes, 조회 전용 RBAC, kubeconfig·CA·토큰의 안전한 마운트 |
-| Web | `/api/` 프록시와 API 연결 주소. 원격 사용은 HTTPS와 Secure 쿠키 동작 확인 |
-| Grafana | 별도 Grafana 서버와 `/grafana/` 인증 프록시 |
-| 데이터 보존 | 모델·DB·검사 이미지 백업. clone만으로 복구되지 않음 |
-
-| 환경변수 | 의미 |
-|---|---|
-| `INFERENCE_DB_HOST/PORT/NAME/USER/PASSWORD` | API가 사용하는 실제 PostgreSQL 연결 |
-| `MLFLOW_TRACKING_URI` | MLflow 연결 주소 |
-| `MODEL_URI`, `CLASSIFIER_MODEL_URI` | 탐지·분류 모델 URI |
-| `MODEL_CACHE_DIR` | 실행 UID가 쓸 수 있는 모델 캐시 경로 |
-| `ZD_CONSOLE_WORKSPACES` | 서버에서 관리하는 작업장 ID와 namespace 매핑. 예시 `{"personal":"zerodefect"}` |
-| `ZD_CONSOLE_KUBECONFIG` | 컨테이너에 마운트한 kubeconfig 경로 |
-| `ZD_CONSOLE_CONTEXT` | 해당 kubeconfig의 context 이름 |
-| `WEB_API_UPSTREAM` | Web 템플릿에서 사용할 API 주소 |
-| `WEB_DNS_RESOLVER` | Web 실행 네트워크에서 접근 가능한 DNS |
-| `WEB_GRAFANA_UPSTREAM` | Web 템플릿에서 사용할 Grafana 주소 |
-
-[Podman 구성 가이드](deploy/podman/README.md)의 준비·기동 순서를 함께 확인한다. 공개 사본의 `192.0.2.*`, `example.invalid` 등은 예시값이다. 실제 네트워크·DNS·이미지 주소로 바꾸기 전에는 그대로 실행하지 않는다. 현재 Podman Compose는 기본 API 이미지와 기존 설정을 사용하며, 콘솔 API 이미지·연결 변수·인증 볼륨을 자동 구성하지 않는다.
-
-[RBAC](deploy/kubeadm/console/rbac.yaml)는 등록 namespace의 Deployment·Pod·Service·PVC 조회만 허용한다. 이전 일회성 시험 Pod와 시험용 이미지는 제거했다. 실제 API 컨테이너에 `kubectl`과 조회 전용 kubeconfig·CA·토큰을 준비한다. 관리자 kubeconfig나 토큰을 Git에 넣지 않는다. 실제 DEV에서는 컨테이너에서 `get deployments` 조회 성공을 확인했으며, 이 사실이 다른 환경의 연결까지 보장하지는 않는다.
-
-### 7. 이번에 실제 확인한 범위
-
-PR #4까지의 콘솔 변경은 별도 시험 API·기존 DB·Kubernetes를 연결해 확인했다.
-
-| 검증 | 결과 |
-|---|---|
-| 미로그인 콘솔 요청 | 401 |
-| 작업자 로그인·관리자 여부 | 로그인 성공, `platform_admin=false` |
-| 작업자 콘솔 접근 | 403 |
-| 관리자 로그인·관리자 여부 | `platform_admin=true` |
-| 관리자 작업장 목록·자원 조회 | 200, Deployment·Pod·Service·PVC 표시 |
-| 로그아웃한 세션 재사용 | 401 |
-| 브라우저 | 관리자 메뉴 표시·조회, 작업자 메뉴 숨김, 탭 재조회·새로고침 확인 |
-| Kubernetes 권한 | 등록 namespace의 조회 허용, Secret·다른 namespace 조회 거부 |
-| CI | 테스트·API 빌드 성공. 배포 작업은 건너뜀 |
-
-시험 API는 `uvicorn main:app --host 127.0.0.1 --port 8000 --lifespan off`로 모델 초기화를 생략했다. 이 명령은 인증·콘솔 시험용이며 정상 추론 서비스 실행 명령이 아니다. 시험 Web은 정적 파일과 API 프록시만 제공했으므로 모델 준비 오류와 Grafana 404가 관찰됐다. 이를 전체 서비스 회귀 검증 통과로 기록하지 않는다.
-
-현재 시험 구성은 기존 환경의 별도 Pod와 SSH 터널에 의존한다. Git에 단일 실행 명령이나 전체 시험 환경 자동 구성 파일이 제공된 상태는 아니다. 새 환경의 재현 완료 기준은 빈 DB 구축·관리자 생성·모델 복원·검사 결과 저장·콘솔 조회·백업 복구까지 별도로 검증하는 것이다.
-
-남은 작업은 콘솔 운영 배포, 예외 상황의 브라우저 검증, 전체 서비스 회귀·재구축 자동화다. 작업장 생성·재생성·재배포, 야간모드, LLM 연결은 이번 PR의 완료 범위에 포함되지 않는다.
-
-</details>
 
 <details>
 <summary>1. 운영 실습 구성</summary>
