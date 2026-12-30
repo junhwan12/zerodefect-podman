@@ -1,11 +1,21 @@
-# ZeroDefect | 제조 이미지 결함 검사 서비스
+# ZeroDefect Infrastructure
 
-생산 라인의 이미지를 AI가 검사하고, 판단이 어려운 건은 작업자가 확정하는 서비스입니다.
-팀 프로젝트를 바탕으로 **배포·네트워크·데이터 보존을 직접 구성하고 검증한 개인 인프라 실습 저장소**입니다.
+팀의 제조 결함 검사 서비스를 kubeadm 클러스터로 옮기고 외부 접속과 데이터 복구를 검증한 개인 실습입니다.
 
-`FastAPI` `PostgreSQL` `MLflow` `Podman` `Kubernetes(kubeadm)` `NFS` `Prometheus` `Grafana` `GitHub Actions`
+- **접속 복구** · 이전 kind 환경을 가리키던 HAProxy의 전달 대상을 변경해 HTTP와 HTTPS 모두 200 응답을 확인했습니다.
+- **데이터 복원** · 격리된 PostgreSQL에 덤프를 복원해 검사 기록 247건을 확인했습니다.
+- **이미지 보존** · DEV에서 사본 91건 중 24건을 삭제하고 67건을 보호했습니다.
 
-<!-- 검사 화면 스크린샷: docs/screenshot-inspection.png -->
+## 개인 인프라 구성
+
+![kind 배포 실습과 kubeadm 클러스터 구성](docs/zerodefect-kubeadm.png)
+
+**아직 검증하지 않은 것:** 워커 장애 시 자동 복구, 이미지·모델 파일을 포함한 전체 복구, 빈 환경에서의 재구축. CI는 테스트와 이미지 빌드까지만 하며 자동 배포는 하지 않습니다.
+
+## 실습 기록
+
+<details>
+<summary>해결한 문제와 관련 코드</summary>
 
 ## 해결한 문제
 
@@ -16,9 +26,7 @@
 | 디스크 정리 중 필요한 이미지까지 지울 수 있음 | 재검토·재학습·처리 중인 이미지는 보호하고, 삭제 직전에 해시와 상태를 다시 확인한 뒤 이력 기록 | [retention_policy.py](serving/api/retention_policy.py) |
 | 관리 화면에 클러스터 권한을 과하게 줄 수 있음 | 지정한 namespace의 Deployment·Pod·Service·PVC 목록 조회만 허용 | [rbac.yaml](deploy/kubeadm/console/rbac.yaml) |
 
-## 개인 인프라 구성
-
-![kind 배포 실습과 kubeadm 클러스터 구성](docs/zerodefect-kubeadm.png)
+</details>
 
 <details>
 <summary>Podman 개발 환경 보기</summary>
@@ -41,6 +49,9 @@ DEV(Podman) 기준입니다. kubeadm 구성은 [운영 실습 구성](#architect
 
 </details>
 
+<details>
+<summary>개인 역할과 검증 결과</summary>
+
 ## 맡은 역할
 
 - **배포:** Podman 개발 환경 정리, kubeadm 배포 기준선 관리
@@ -57,7 +68,7 @@ DEV(Podman) 기준입니다. kubeadm 구성은 [운영 실습 구성](#architect
 | DB 복원 | 격리된 PostgreSQL에 덤프를 복원해 검사 기록 247건 확인 |
 | 접근 제어 | 미로그인 401, 작업자의 관리 화면 접근 403, 다른 namespace와 Secret 조회 거부 |
 
-**아직 검증하지 않은 것:** 워커 장애 시 자동 복구, 이미지·모델 파일을 포함한 전체 복구, 빈 환경에서의 재구축. CI는 테스트와 이미지 빌드까지만 하며 자동 배포는 하지 않습니다.
+</details>
 
 [실행 방법](#quickstart) · [검사 흐름](#inspection) · [빌드와 배포](#delivery) · [검증과 복구](#recovery)
 
